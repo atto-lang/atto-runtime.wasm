@@ -8,9 +8,11 @@ import {createCompiler,verifyCompilerBytes} from '../src/canonical-browser-compi
 
 // Delegated target proof through the Wasm repository's real browser compiler ABI.
 // Does not claim an independent Wasm frontend or a refreshed vendored artifact.
-const compilerHead='caf39d81d4a920c396e3f269b83f2e643875fbc1';
-const compilerTree='9c0ebf15eb0c7b8b19a0a4bc3b44a2e849ec9755';
+const rustProfile={compilerHead:'caf39d81d4a920c396e3f269b83f2e643875fbc1',compilerTree:'9c0ebf15eb0c7b8b19a0a4bc3b44a2e849ec9755',targets:['wasm','javascript']};
+const llvmProfile={compilerHead:'8b7b533f98f40d6332930a2fce5847400f73406a',compilerTree:'0fb617af394f7fb98c34606617ca118f16babfb3',targets:['wasm']};
 const required=process.env.ATTO_DELEGATION_BROWSER_REQUIRED==='1';
+const llvmRequired=process.env.ATTO_LLVM_DELEGATION_BROWSER_REQUIRED==='1';
+assert.ok(!(required&&llvmRequired),'qualify each pinned producer in an independent invocation');
 function exact(root,head,tree){
   assert.ok(root&&isAbsolute(root),'absolute authorized checkout required');
   const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',timeout:10000}).trim();
@@ -51,6 +53,8 @@ const terminal='constructor(int n){self.x=n;}';
 const signature=i=>Array.from({length:6},(_,j)=>(i&(1<<j)?'bool':'int')+' p'+j).join(',');
 const argumentsFor=i=>Array.from({length:6},(_,j)=>i&(1<<j)?'true':'42').join(',');
 const family=Array.from({length:64},(_,i)=>'constructor('+signature(i)+'){'+(i===0?'self.x=p0;':'constructor('+argumentsFor(i-1)+');')+'}').join(' ');
+const reversedFamily=Array.from({length:64},(_,i)=>63-i).map(i=>'constructor('+signature(i)+'){'+(i===0?'self.x=p0;':'constructor('+argumentsFor(i-1)+');')+'}').join(' ');
+const cyclicFamily=family.replace('self.x=p0;','constructor('+argumentsFor(63)+');');
 const positives=[
  ['forward',source('constructor(){constructor(42);} '+terminal)],
  ['backward',source(terminal+' constructor(){constructor(42);}','',false)],
@@ -60,8 +64,11 @@ const positives=[
  ['repeat',source('constructor(bool b,int a){constructor(a,a);} constructor(int a,int c){self.x=a+c;}','true,21',false)],
  ['direct-terminal',source('constructor(){constructor(42);} '+terminal,'42')],
  ['rank63',source(family,argumentsFor(63))],
+ ['rank63-reversed',source(reversedFamily,argumentsFor(63),false)],
+ ['rank31-interior',source(reversedFamily,argumentsFor(31))],
 ];
 const negatives=[
+ ['rank64-closed-cycle',source(cyclicFamily,argumentsFor(0)),/E_STRUCT_INIT/],
  ['unused-cycle',source('constructor(){constructor(42);} '+terminal+' constructor(bool b){constructor(b);}'),/E_STRUCT_INIT/],
  ['self-cycle',source('constructor(){constructor();}'),/E_STRUCT_INIT/],
  ['indirect-cycle',source('constructor(){constructor(1);} constructor(int n){constructor();}'),/E_STRUCT_INIT/],
@@ -74,14 +81,14 @@ const negatives=[
  ['unused-uninitialized',source('constructor(){constructor(42);} '+terminal+' constructor(bool b){}'),/E_STRUCT_INIT/],
  ['unused-unresolved',source('constructor(){constructor(42);} '+terminal+' constructor(bool b){constructor(b,b);}'),/E_STRUCT_INIT/],
 ];
-test('rank-certified delegation through actual Wasm-hosted compiler ABI',{skip:!required},async()=>{
+async function verifyProfile({compilerHead,compilerTree,targets}){
  exact(process.env.ATTO_BROWSER_SOURCE_ROOT,compilerHead,compilerTree);
  const file=process.env.ATTO_BROWSER_COMPILER,digest=process.env.ATTO_BROWSER_COMPILER_SHA256;
  assert.ok(file&&isAbsolute(file));assert.match(digest??'',/^[a-f0-9]{64}$/);
  const bytes=await readFile(file);
  assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);
  await verifyCompilerBytes(bytes,digest,bytes.length);
- for(const target of ['wasm','javascript']){
+ for(const target of targets){
    const compiler=await createCompiler(bytes);
    let positive=0,reject=0,recovery=0;
    for(const [name,src] of positives){
@@ -106,7 +113,9 @@ test('rank-certified delegation through actual Wasm-hosted compiler ABI',{skip:!
      await observe(target,next,'42',name+' recovery');
      recovery++;
    }
-   assert.deepEqual({positive,reject,recovery},{positive:8,reject:11,recovery:11});
+   assert.deepEqual({positive,reject,recovery},{positive:10,reject:12,recovery:12});
    console.log('BROWSER_DELEGATION_RECEIPT',JSON.stringify({target,positive,reject,recovery,compilerHead,compilerTree,digest}));
  }
-});
+}
+test('rank-certified dual-output delegation through actual Rust Wasm-hosted compiler ABI',{skip:!required},()=>verifyProfile(rustProfile));
+test('rank-certified LLVM Wasm-only delegation through actual Wasm-hosted compiler ABI',{skip:!llvmRequired},()=>verifyProfile(llvmProfile));
