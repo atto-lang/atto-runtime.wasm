@@ -8,9 +8,11 @@ import {createCompiler,verifyCompilerBytes} from '../src/canonical-browser-compi
 
 // Delegated target proof through the Wasm repository's real browser compiler ABI.
 // Does not claim an independent Wasm frontend or a refreshed vendored artifact.
-const compilerHead='8b7b533f98f40d6332930a2fce5847400f73406a';
-const compilerTree='0fb617af394f7fb98c34606617ca118f16babfb3';
+const rustProfile={compilerHead:'caf39d81d4a920c396e3f269b83f2e643875fbc1',compilerTree:'9c0ebf15eb0c7b8b19a0a4bc3b44a2e849ec9755',targets:['wasm','javascript']};
+const llvmProfile={compilerHead:'8b7b533f98f40d6332930a2fce5847400f73406a',compilerTree:'0fb617af394f7fb98c34606617ca118f16babfb3',targets:['wasm']};
 const required=process.env.ATTO_DELEGATION_BROWSER_REQUIRED==='1';
+const llvmRequired=process.env.ATTO_LLVM_DELEGATION_BROWSER_REQUIRED==='1';
+assert.ok(!(required&&llvmRequired),'qualify each pinned producer in an independent invocation');
 function exact(root,head,tree){
   assert.ok(root&&isAbsolute(root),'absolute authorized checkout required');
   const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',timeout:10000}).trim();
@@ -79,14 +81,14 @@ const negatives=[
  ['unused-uninitialized',source('constructor(){constructor(42);} '+terminal+' constructor(bool b){}'),/E_STRUCT_INIT/],
  ['unused-unresolved',source('constructor(){constructor(42);} '+terminal+' constructor(bool b){constructor(b,b);}'),/E_STRUCT_INIT/],
 ];
-test('rank-certified delegation through actual Wasm-hosted compiler ABI',{skip:!required},async()=>{
+async function verifyProfile({compilerHead,compilerTree,targets}){
  exact(process.env.ATTO_BROWSER_SOURCE_ROOT,compilerHead,compilerTree);
  const file=process.env.ATTO_BROWSER_COMPILER,digest=process.env.ATTO_BROWSER_COMPILER_SHA256;
  assert.ok(file&&isAbsolute(file));assert.match(digest??'',/^[a-f0-9]{64}$/);
  const bytes=await readFile(file);
  assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);
  await verifyCompilerBytes(bytes,digest,bytes.length);
- for(const target of ['wasm','javascript']){
+ for(const target of targets){
    const compiler=await createCompiler(bytes);
    let positive=0,reject=0,recovery=0;
    for(const [name,src] of positives){
@@ -114,4 +116,6 @@ test('rank-certified delegation through actual Wasm-hosted compiler ABI',{skip:!
    assert.deepEqual({positive,reject,recovery},{positive:10,reject:12,recovery:12});
    console.log('BROWSER_DELEGATION_RECEIPT',JSON.stringify({target,positive,reject,recovery,compilerHead,compilerTree,digest}));
  }
-});
+}
+test('rank-certified dual-output delegation through actual Rust Wasm-hosted compiler ABI',{skip:!required},()=>verifyProfile(rustProfile));
+test('rank-certified LLVM Wasm-only delegation through actual Wasm-hosted compiler ABI',{skip:!llvmRequired},()=>verifyProfile(llvmProfile));
