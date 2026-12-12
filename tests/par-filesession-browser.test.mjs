@@ -8,8 +8,8 @@ import {createCompiler,verifyCompilerBytes} from '../src/canonical-browser-compi
 
 // Actual delegated Rust compiler running as Wasm through this repository's ABI.
 // This tests source denial and scalar recovery, not a protocol guest runtime.
-const head='a76e04dcf699b60bb4d6d6e41f6348f3b8536b10';
-const tree='4c3607c8071699921bd39a515511b504674a61ac';
+const head='cac9a47206114c1964870aab95f7530a83ccdb38';
+const tree='586f96b354ca0a7f2b5ac499f63774a9ab2d0afe';
 const cases=[
   {
     "name": "file-session-static-valid",
