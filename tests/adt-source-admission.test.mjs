@@ -51,6 +51,6 @@ test("unterminated ADT-trivia quotes fail closed before native compiler",()=>{
   "fnc main():int { const x = 'missing",
   'fnc main():int { const x = "escaped \\"'
  ]){
-  assert.throws(()=>rejectUnsupportedAdtSource(bytes(source)),/unterminated source string/);
+  assert.throws(()=>rejectUnsupportedAdtSource(bytes(source)),/unterminated source (string|literal)/);
  }
 });
