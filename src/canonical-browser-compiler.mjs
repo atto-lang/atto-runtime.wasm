@@ -90,22 +90,36 @@ export async function createCompiler(compilerBytes) {
     },
     // Opt-in ATP1 direct-import project ABI. The caller supplies a closed
     // logical file map; no filesystem/network lookup or source concatenation.
-    // This is not transitive graph or module/class compilation.
-    compileProject(files, entry = 0) {
+    // Direct remains the default. Transitive direct-function graph linking is
+    // explicit; neither profile supports arbitrary module/class compilation.
+    compileProject(files, entry = 0, profile = 'direct') {
       if (poisoned) throw new Error('Compiler instance unusable after an internal fault');
-      if (typeof api.compile_project_v1 !== 'function')
-        throw new Error('E_PROJECT_UNSUPPORTED: compiler lacks ATP1 project ABI');
+      if (profile !== 'direct' && profile !== 'transitive')
+        throw new TypeError('unsupported project compilation profile');
+      const compile = profile === 'transitive' ? api.compile_project_transitive_v1 : api.compile_project_v1;
+      if (typeof compile !== 'function' || (profile === 'transitive' && typeof api.project_error_file_v1 !== 'function'))
+        throw new Error('E_PROJECT_UNSUPPORTED: compiler lacks requested ATP1 project ABI');
       const deny = message => ({ok:false,diagnostics:[{line:1,column:1,message}]});
-      if (!Array.isArray(files) || files.length < 1 || files.length > 16 ||
-          !Number.isInteger(entry) || entry < 0 || entry >= files.length)
+      // Fixed, indexed own-data snapshot: do not invoke caller iterators
+      // or accessors, and never allow them to change the record count.
+      // This is input framing, not a sandbox for hostile JavaScript Proxies.
+      const data = (object,key) => {
+        const d=Object.getOwnPropertyDescriptor(object,key);
+        return d&&Object.hasOwn(d,'value')?d.value:undefined;
+      };
+      const count=Array.isArray(files)?data(files,'length'):undefined;
+      if (!Number.isInteger(count) || count < 1 || count > 16 ||
+          !Number.isInteger(entry) || entry < 0 || entry >= count)
         return deny('E_PROJECT_FORMAT: invalid project records or entry');
       const records = [], seen = new Set();
       let size = 8;
-      for (const pair of files) {
-        if (!Array.isArray(pair) || pair.length !== 2 ||
-            typeof pair[0] !== 'string' || typeof pair[1] !== 'string')
+      for (let i=0;i<count;i++) {
+        const pair=data(files,String(i));
+        if (!Array.isArray(pair) || data(pair,'length') !== 2)
           return deny('E_PROJECT_FORMAT: expected path/source pairs');
-        const [name, source] = pair;
+        const name=data(pair,'0'), source=data(pair,'1');
+        if(typeof name!=='string'||typeof source!=='string')
+          return deny('E_PROJECT_FORMAT: expected own data path/source pairs');
         if (name.length < 6 || name.length > 256 || !name.endsWith('.atto') ||
             name.split('/').some(p => !p || p === '.' || p === '..' || /[^A-Za-z0-9_.-]/.test(p)) ||
             name.split('/').at(-1).length <= 5)
@@ -132,30 +146,50 @@ export async function createCompiler(compilerBytes) {
         bytes.set(s,offset); offset += s.length;
       }
       const fault = message => { poisoned=message; throw new Error(message); };
-      const pointer = api.input_ptr();
-      if (!Number.isInteger(pointer) || pointer < 0 || pointer+size > api.memory.buffer.byteLength)
-        fault('Compiler project input memory bounds violated');
-      new Uint8Array(api.memory.buffer,pointer,size).set(bytes);
-      let status;
-      try { status=api.compile_project_v1(size); }
-      catch (error) { fault('Compiler internal project fault: '+error.message); }
-      if (status !== 0) {
-        if (status !== 1 || api.result_length() !== 0)
-          fault('Compiler project ABI published invalid failure result');
-        const diagnostic={line:api.error_line_number(),column:api.error_column_number(),
-          message:errorString(api.memory,api.error_ptr()) || 'E_COMPILER: unspecified project diagnostic'};
-        return {ok:false,diagnostics:[diagnostic]};
+      try {
+        const pointer = api.input_ptr();
+        if (!Number.isInteger(pointer) || pointer < 0 || pointer+size > api.memory.buffer.byteLength)
+          fault('Compiler project input memory bounds violated');
+        new Uint8Array(api.memory.buffer,pointer,size).set(bytes);
+        const status=compile(size);
+        if (status !== 0) {
+          if (status !== 1 || api.result_length() !== 0)
+            fault('Compiler project ABI published invalid failure result');
+          const line=api.error_line_number(),column=api.error_column_number(),ptr=api.error_ptr();
+          if (!Number.isInteger(line)||line<1||!Number.isInteger(column)||column<1||
+              !Number.isInteger(ptr)||ptr<0||ptr+512>api.memory.buffer.byteLength)
+            fault('Compiler project diagnostic bounds violated');
+          const diagnosticBytes=new Uint8Array(api.memory.buffer,ptr,512);
+          const end=diagnosticBytes.indexOf(0);
+          if(end<=0)fault('Compiler project diagnostic framing violated');
+          const message=decoder.decode(diagnosticBytes.subarray(0,end));
+          const diagnostic={line,column,message};
+          if(profile==='transitive'){
+            const ordinal=api.project_error_file_v1();
+            if(!Number.isInteger(ordinal)||ordinal<0||ordinal>records.length)
+              fault('Compiler project diagnostic ordinal out of bounds');
+            if(ordinal!==0)diagnostic.fileIndex=ordinal-1;
+          }
+          return {ok:false,diagnostics:[diagnostic]};
+        }
+        if(profile==='transitive'&&api.project_error_file_v1()!==0)
+          fault('Compiler project ABI retained diagnostic on success');
+        const length=api.result_length(), outPtr=api.result_ptr();
+        if (!Number.isInteger(length) || length<8 || length>MAX_GUEST_BYTES ||
+            !Number.isInteger(outPtr) || outPtr<0 || outPtr+length>api.memory.buffer.byteLength)
+          fault('Compiler project output memory bounds violated');
+        const wasm=new Uint8Array(api.memory.buffer,outPtr,length).slice();
+        if (!WebAssembly.validate(wasm)) fault('Compiler emitted invalid project WebAssembly');
+        return {ok:true,wasm,diagnostics:[]};
+      }catch(error){
+        if(poisoned)throw error;
+        fault('Compiler internal project fault: '+String(error?.message??error));
       }
-      const length=api.result_length(), outPtr=api.result_ptr();
-      if (!Number.isInteger(length) || length<8 || length>MAX_GUEST_BYTES ||
-          !Number.isInteger(outPtr) || outPtr<0 || outPtr+length>api.memory.buffer.byteLength)
-        fault('Compiler project output memory bounds violated');
-      const wasm=new Uint8Array(api.memory.buffer,outPtr,length).slice();
-      if (!WebAssembly.validate(wasm)) fault('Compiler emitted invalid project WebAssembly');
-      return {ok:true,wasm,diagnostics:[]};
     },
     compile(source, target = 'wasm', verification = 'ordinary') {
-      if (!['ordinary','strict','counted-ready-v1','explicit-rebinding'].includes(verification)) throw new TypeError('unsupported verification profile');
+      if (!['ordinary','strict','counted-ready-v1','explicit-rebinding','typed-recovery-v1'].includes(verification)) throw new TypeError('unsupported verification profile');
+      if (verification === 'typed-recovery-v1' && (target !== 'wasm' || typeof api.compile_typed_recovery_browser_v1 !== 'function'))
+        throw new Error('E_TYPED_RECOVERY_UNSUPPORTED: compiler lacks closed typed recovery browser ABI');
       if (verification === 'explicit-rebinding' && (target !== 'wasm' || typeof api.compile_explicit_rebinding !== 'function'))
         throw new Error('E_EXPLICIT_REBIND_UNSUPPORTED: compiler lacks explicit binding Wasm ABI');
       if (verification === 'strict' && (target !== 'wasm' || typeof api.compile_strict_i64 !== 'function'))
@@ -181,7 +215,7 @@ export async function createCompiler(compilerBytes) {
       if (pointer < 0 || pointer + bytes.length >= api.memory.buffer.byteLength) throw new Error('Compiler input memory bounds violated');
       new Uint8Array(api.memory.buffer, pointer, bytes.length).set(bytes);
       let status;
-      try { status = (verification === 'explicit-rebinding' ? api.compile_explicit_rebinding : verification === 'strict' ? api.compile_strict_i64 : verification === 'counted-ready-v1' ? api.compile_counted_ready_v1 : target === 'javascript' ? api.compile_js : api.compile)(bytes.length); }
+      try { status = (verification === 'typed-recovery-v1' ? api.compile_typed_recovery_browser_v1 : verification === 'explicit-rebinding' ? api.compile_explicit_rebinding : verification === 'strict' ? api.compile_strict_i64 : verification === 'counted-ready-v1' ? api.compile_counted_ready_v1 : target === 'javascript' ? api.compile_js : api.compile)(bytes.length); }
       catch (error) { poisoned = error.message; throw new Error(`Compiler internal fault: ${error.message}`); }
       if (status !== 0) {
         const diagnostic = {

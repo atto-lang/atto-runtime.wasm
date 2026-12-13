@@ -49,7 +49,20 @@ test('bounded direct-import host bridge executes real project guests',{skip:!req
     assert.equal(r.ok,false);assert.equal('wasm' in r,false);assert.ok(r.diagnostics.length);
     denials++;assert.deepEqual(good(files),expected);
   }
-  assert.deepEqual([positives,denials],[134,10]);
+  // Bounded own-data reads: custom array iterators and accessors must not run.
+  const custom=files.slice();custom[Symbol.iterator]=()=>{throw Error('iterator invoked');};
+  const pair=files[0].slice();pair[Symbol.iterator]=()=>{throw Error('pair iterator invoked');};
+  custom[0]=pair;assert.deepEqual(good(custom),expected);
+  let reads=0;
+  const sparse=files.slice();delete sparse[0];
+  const accessor=files.slice();Object.defineProperty(accessor,'0',{get(){reads++;return files[0];}});
+  const pairAccessor=files[0].slice();Object.defineProperty(pairAccessor,'1',{get(){reads++;return main;}});
+  for(const bad of [sparse,accessor,[pairAccessor,...files.slice(1)]]){
+    const r=c.compileProject(bad);assert.equal(r.ok,false);assert.equal('wasm' in r,false);
+    denials++;assert.deepEqual(good(files),expected);
+  }
+  assert.equal(reads,0);
+  assert.deepEqual([positives,denials],[138,13]);
   console.log(JSON.stringify({status:'PASS',positives,denials,files:5,permutations:permutationsChecked,max_files:16,compiler_sha256:digest,
     scope:'DIRECT_IMPORT_ONLY',transitive_graph:'NOT_QUALIFIED',replay_guest_executed:0}));
 });
