@@ -1,0 +1,51 @@
+name: Canonical Philox Wasm guest
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - 'src/**'
+      - 'tests/philox-word-at.test.mjs'
+      - 'tests/fixtures/philox-word-at-v1.atto'
+      - '.github/workflows/philox-scalar-guest.yml'
+  push:
+    branches: [test/philox-scalar-guest-v1]
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Build pinned public LLVM compiler and execute Wasm guest
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          test "$(git hash-object tests/fixtures/philox-word-at-v1.atto)" = 87e0e295357af9839ed45a8fa628abdfa2930495
+          export GIT_TERMINAL_PROMPT=0
+          work="$(mktemp -d "$RUNNER_TEMP/philox.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          git init "$work/llvm"
+          git -C "$work/llvm" -c credential.helper= -c http.extraHeader= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.llvm.git 05a09fc1f66b26ce890e14dd85369ed4e289c989
+          git -C "$work/llvm" checkout --detach FETCH_HEAD
+          test "$(git -C "$work/llvm" rev-parse HEAD)" = 05a09fc1f66b26ce890e14dd85369ed4e289c989
+          test "$(git -C "$work/llvm" rev-parse 'HEAD^{tree}')" = ac9083bd212aa2e000d0715c4dab6b80a5f4b22b
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang llvm-dev lld cmake ninja-build
+          cmake -G Ninja -S "$work/llvm" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DLLVM_DIR="$(llvm-config --cmakedir)"
+          cmake --build "$work/build" --target oreslang-llvmc --parallel 2
+          git -C "$work/llvm" diff --exit-code HEAD --
+          export PHILOX_LLVM_COMPILER="$work/build/oreslang-llvmc"
+          export PHILOX_LLVM_COMPILER_SHA256="$(sha256sum "$PHILOX_LLVM_COMPILER" | cut -d' ' -f1)"
+          node --test tests/philox-word-at.test.mjs | tee "$work/receipt"
+          grep -Fx '# PHILOX_WORD_AT_GUEST_PASS cases=26 wasm32' "$work/receipt"
+          grep -Fx '# pass 1' "$work/receipt"
+          grep -Fx '# fail 0' "$work/receipt"
+          grep -Fx '# skipped 0' "$work/receipt"
+          git diff --exit-code HEAD --
