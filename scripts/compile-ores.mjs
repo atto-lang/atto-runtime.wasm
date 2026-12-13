@@ -222,6 +222,20 @@ export function rejectUnsupportedTupleV2Source(sourceBytes){
  }
 }
 /**
+ * The Wasm scalar bridge does not implement annotation expansion. Reject
+ * source-level attributes before invoking a pinned LLVM compiler or staging
+ * publication. The shared lexer excludes quoted literals and nested comments.
+ */
+export function rejectUnsupportedAnnotationsSource(sourceBytes){
+ const tokens=tupleV2Tokens(sourceBytes);
+ for(let i=0;i<tokens.length;i++){
+  if(tokens[i].text==="@"){
+   const name=tokens[i+1]?.id ? tokens[i+1].text : "<missing>";
+   throw Error("wasm annotation @"+name+" requires checked target and guest-AOT lowering at byte "+tokens[i].offset);
+  }
+ }
+}
+/**
  * Fail closed until actual LLVM source → wasm32 inverted-row lowering exists.
  * A bounded comment/string-aware scanner only diagnoses unsupported source:
  * it does NOT recognize a valid layout or replace the compiler/typechecker.
@@ -713,6 +727,7 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  // G0 unsafe gate is independent of the caller-supplied compiler binary.
  rejectUnsupportedUnsafeSource(sourceBytes);
  rejectUnsupportedActorThreadSource(sourceBytes);
+ rejectUnsupportedAnnotationsSource(sourceBytes);
  // Do not delegate retired operators to an old pinned compiler that might
  // still accept them. This is preflight only, not native rejection evidence.
  if(!["legacy","canonical-i64-v5"].includes(operatorProfile))
