@@ -1,3 +1,4 @@
+import {collectDelegatedIndexFacts,collectDelegatedIndexCfg,validateIndexUnit} from "./delegated-index-v1.mjs";
 import {lexicalTokensForPreflight} from "./atto-template-preflight-tokens.mjs";
 /**
  * Experimental, explicit end-to-end bridge:
@@ -15,7 +16,8 @@ import {rejectBidirectionalSourceControls} from "./source-bidi-admission.mjs";
 import {scalarAt,isSourceNameStart,sourceNameEnd} from "../src/source-unicode-identifiers.mjs";
 import {constants} from "node:fs";
 import {createHash} from "node:crypto";
-import {writeFile,mkdir,mkdtemp,rm,rename,realpath,stat,open} from "node:fs/promises";
+import {writeFile,mkdir,mkdtemp,rm,rename,realpath,stat,open,readdir} from "node:fs/promises";
+import {tmpdir} from "node:os";
 import {dirname,resolve,isAbsolute,join,basename,extname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {assertCoreI64Entry} from "./core-i64-abi.mjs";
@@ -216,6 +218,20 @@ export function rejectUnsupportedTupleV2Source(sourceBytes){
   }
   if(first.id&&first.text==="tuple"&&tokens[cursor+2]?.text==="("){
    throw Error("wasm structural tuple v2 parameter ABI unsupported at byte "+first.offset);
+  }
+ }
+}
+/**
+ * The Wasm scalar bridge does not implement annotation expansion. Reject
+ * source-level attributes before invoking a pinned LLVM compiler or staging
+ * publication. The shared lexer excludes quoted literals and nested comments.
+ */
+export function rejectUnsupportedAnnotationsSource(sourceBytes){
+ const tokens=tupleV2Tokens(sourceBytes);
+ for(let i=0;i<tokens.length;i++){
+  if(tokens[i].text==="@"){
+   const name=tokens[i+1]?.id ? tokens[i+1].text : "<missing>";
+   throw Error("wasm annotation @"+name+" requires checked target and guest-AOT lowering at byte "+tokens[i].offset);
   }
  }
 }
@@ -575,7 +591,67 @@ function run(command,args,{input,cwd}={}){
  }
  return output.stdout||"";
 }
-export async function compileOresToWasm({compiler,source,output,exportName="main",clang=process.env.CLANG||"clang",compilerSha256,environment,publication="legacy",wasmLinker,checkedOverflowOperation,operatorProfile="legacy"}){
+// Host-only check transport to the pinned LLVM producer. No guest emitted,
+// no independent Wasm semantic claim, no automatic repair authorization.
+export async function checkDelegatedPortableDiagnostics({compiler,source,compilerSha256}){
+ absolute(compiler,"compiler");
+ absolute(source,"source");
+ if(typeof compilerSha256!=="string"||!/^[0-9a-f]{64}$/.test(compilerSha256))
+  throw Error("delegated diagnostics require exact compiler SHA-256");
+ const file=basename(source);
+ if(!/^[A-Za-z_][A-Za-z0-9_]{0,127}\.atto$/.test(file))
+  throw Error("invalid diagnostic source leaf");
+ const sourcePath=join(await realpath(dirname(source)),file);
+ const compilerPath=await realpath(compiler);
+ const sourceBytes=(await readBoundedRegularFile(sourcePath,MAX_SOURCE_BYTES)).bytes;
+ assertScalarSourceHasNoImports(sourceBytes);
+ rejectRawSourceControls(sourceBytes);
+ const compilerBytes=(await readBoundedRegularFile(compilerPath,MAX_COMPILER_BYTES)).bytes;
+ if(sha(compilerBytes)!==compilerSha256)throw Error("diagnostic compiler digest mismatch");
+ const sourceSha256=sha(sourceBytes);
+ const scratch=await mkdtemp(join(tmpdir(),"atto-wasm-diagnostic-"));
+ const stagedCompiler=join(scratch,"compiler-exact"),stagedSource=join(scratch,file);
+ try{
+  await writeFile(stagedCompiler,compilerBytes,{mode:0o500,flag:"wx"});
+  await writeFile(stagedSource,sourceBytes,{mode:0o400,flag:"wx"});
+  const r=spawnSync(stagedCompiler,["--diagnostic-format=jsonl","--check",file],{
+   cwd:scratch,env:restrictedBuildEnvironment(),stdio:["ignore","pipe","pipe"],
+   timeout:30000,maxBuffer:MAX_SOURCE_BYTES,killSignal:"SIGKILL",windowsHide:true
+  });
+  if(r.error||r.signal!==null||!Buffer.isBuffer(r.stdout)||!Buffer.isBuffer(r.stderr)||
+    r.stdout.length!==0||r.stderr.length>MAX_SOURCE_BYTES||
+    ![0,1,2].includes(r.status)||(r.status===0?r.stderr.length!==0:r.stderr.length===0))
+   throw Error("incomplete delegated diagnostic transport");
+  if(r.stderr.length!==0){
+   const wire=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(r.stderr);
+   if(wire.startsWith("\uFEFF")||!wire.endsWith("\n")||wire.includes("\r")||
+      wire.slice(0,-1).split("\n").some(line=>!line||Buffer.byteLength(line)>65536)||
+      wire.slice(0,-1).split("\n").length>256)
+    throw Error("invalid delegated diagnostic framing");
+  }
+  if((await readdir(scratch)).sort().join("\n")!==["compiler-exact",file].sort().join("\n")||
+     sha((await readBoundedRegularFile(stagedCompiler,MAX_COMPILER_BYTES)).bytes)!==compilerSha256||
+     sha((await readBoundedRegularFile(compilerPath,MAX_COMPILER_BYTES)).bytes)!==compilerSha256||
+     sha((await readBoundedRegularFile(stagedSource,MAX_SOURCE_BYTES)).bytes)!==sourceSha256||
+     sha((await readBoundedRegularFile(sourcePath,MAX_SOURCE_BYTES)).bytes)!==sourceSha256)
+   throw Error("delegated diagnostic input or scratch changed");
+  // Preserve raw bytes, do not parse and reserialize or assert semantic
+  // qualification. The common strict-wire semantic oracle is a separate gate.
+  return {schema:"atto-wasm-delegated-diagnostic-transport-v1",producer:"atto-source.llvm",
+   executionBackend:"atto-source.wasm",scope:"DELEGATED_CHECK_ONLY",compilerSha256,sourceSha256,
+   file,exitCode:r.status,stderrBytes:Buffer.from(r.stderr),qualified:false};
+ }finally{await rm(scratch,{recursive:true,force:true})}
+}
+
+export async function compileOresToWasm({compiler,source,output,exportName="main",clang=process.env.CLANG||"clang",compilerSha256,environment,publication="legacy",wasmLinker,checkedOverflowOperation,operatorProfile="legacy",indexUnit,cfgUnit}){
+ if(indexUnit!==undefined&&cfgUnit!==undefined&&indexUnit!==cfgUnit)
+  throw Error("declaration and CFG logical unit must match");
+ if(indexUnit!==undefined||cfgUnit!==undefined){
+  if(indexUnit!==undefined)validateIndexUnit(indexUnit);
+  if(cfgUnit!==undefined)validateIndexUnit(cfgUnit);
+  if(typeof compilerSha256!=="string"||!/^[a-f0-9]{64}$/.test(compilerSha256))
+   throw Error("delegated indexing requires an exact compiler SHA-256 pin");
+ }
  absolute(compiler,"compiler");
  absolute(source,"source");
  absolute(output,"output");
@@ -651,6 +727,7 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  // G0 unsafe gate is independent of the caller-supplied compiler binary.
  rejectUnsupportedUnsafeSource(sourceBytes);
  rejectUnsupportedActorThreadSource(sourceBytes);
+ rejectUnsupportedAnnotationsSource(sourceBytes);
  // Do not delegate retired operators to an old pinned compiler that might
  // still accept them. This is preflight only, not native rejection evidence.
  if(!["legacy","canonical-i64-v5"].includes(operatorProfile))
@@ -693,6 +770,16 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  await writeFile(stagedCompiler,compilerBytes,{mode:0o500,flag:"wx"});
  // This is a Wasm compiler bridge in every publication mode. Never
  // accept host-targeted LLVM IR just because the linker targets wasm32.
+ const delegatedIndex=indexUnit===undefined?null:collectDelegatedIndexFacts({compiler:stagedCompiler,source:stagedSource,cwd:scratch,unit:indexUnit,sourceSha256:sha(sourceBytes)});
+ // Check the staged inputs immediately after the index subprocess, before code generation.
+ if(delegatedIndex&&(sha((await readBoundedRegularFile(stagedCompiler,MAX_COMPILER_BYTES)).bytes)!==actualCompilerHash||
+   sha((await readBoundedRegularFile(stagedSource,MAX_SOURCE_BYTES)).bytes)!==sha(sourceBytes)))
+  throw Error("delegated index compiler or source snapshot changed");
+ const delegatedCfg=cfgUnit===undefined?null:collectDelegatedIndexCfg({compiler:stagedCompiler,source:stagedSource,cwd:scratch,unit:cfgUnit,sourceSha256:sha(sourceBytes)});
+ if(delegatedCfg&&(sha((await readBoundedRegularFile(stagedCompiler,MAX_COMPILER_BYTES)).bytes)!==actualCompilerHash||
+   sha((await readBoundedRegularFile(stagedSource,MAX_SOURCE_BYTES)).bytes)!==sha(sourceBytes)))
+  throw Error("delegated CFG compiler or source snapshot changed");
+ const cfgEnvelope=delegatedCfg?{delegatedCfg:{...delegatedCfg,compilerSha256:actualCompilerHash}}:{};
  const ir=run(stagedCompiler,["--tree-shake","--tree-shake-root=main","--target=wasm32",stagedSource],{cwd:scratch});
  if(sha((await readBoundedRegularFile(stagedCompiler,MAX_COMPILER_BYTES,"staged compiler exceeds executable budget")).bytes)!==actualCompilerHash)
   throw Error("staged compiler executable changed during execution");
@@ -764,7 +851,7 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
   const publishedRelease=await publishAtomicRelease({
    output:published,wasm,manifest,provenance:record
   });
-  return {...record,releaseSha256:publishedRelease.releaseSha256,
+  return {...record,...(delegatedIndex?{delegatedIndex:{...delegatedIndex,compilerSha256:actualCompilerHash,wasmSha256:sha(wasm)}}:{}),...(delegatedCfg?{delegatedCfg:{...cfgEnvelope.delegatedCfg,wasmSha256:sha(wasm)}}:{}),releaseSha256:publishedRelease.releaseSha256,
    publication:"atomic",pointer:publishedRelease.pointer};
  }
  // Publish metadata first; never expose a new executable after metadata
@@ -773,16 +860,26 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  if(environment)await rename(join(scratch,"artifact.json"),published+".artifact.json");
  await rename(join(scratch,"provenance.json"),published+".provenance.json");
  await rename(provisional,published);
- return record;
+ return {...record,...(delegatedIndex?{delegatedIndex:{...delegatedIndex,compilerSha256:actualCompilerHash,wasmSha256:sha(wasm)}}:{}),...(delegatedCfg?{delegatedCfg:{...cfgEnvelope.delegatedCfg,wasmSha256:sha(wasm)}}:{})};
  });
  }finally{await rm(scratch,{recursive:true,force:true})}
 }
 const calledFromCli=process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url);
 if(calledFromCli){
  try{
+  if(process.argv.slice(2).includes("--venv-compiler-facts-v1")){
+   if(process.argv.length!==3)throw Error("--venv-compiler-facts-v1 must be used alone");
+   const {readFile}=await import("node:fs/promises");
+   const pkg=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
+   if(typeof pkg.version!=="string"||!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(pkg.version))throw Error("invalid package version");
+   const arch=({x64:"x86_64",arm64:"aarch64",ia32:"x86"})[process.arch]??"unknown";
+   const os=({linux:"linux",win32:"windows",darwin:"macos",freebsd:"freebsd"})[process.platform]??"unknown";
+   const report=`atto-compiler-facts-v1\nbackend=wasm\nversion=${pkg.version}\ncompiler_host_arch=${arch}\ncompiler_host_os=${os}\noutput_family=delegated-llvm-wasm32-bridge\nsource_commit=unverified\nartifact_sha256=unverified\nruntime_abi=unverified\nmemory_abi=unverified\nmemory_enforcement=unverified\nguest_aot=unverified\nguest_zero_gc=unverified\ncompiler_execution=not-authorized\n`;
+   await new Promise((resolve,reject)=>process.stdout.write(report,e=>e?reject(e):resolve()));
+  } else {
   const usedOptions=new Set();
   const options=Object.fromEntries(process.argv.slice(2).map(x=>{
-   const m=/^--(compiler|source|output|export|clang|compiler-sha256|environment|publication)=(.*)$/.exec(x);
+   const m=/^--(compiler|source|output|export|clang|compiler-sha256|environment|publication|index-unit|cfg-unit)=(.*)$/.exec(x);
    if(!m)throw Error("unexpected CLI option: "+x);
    if(usedOptions.has(m[1]))throw Error("duplicate CLI option: "+m[1]);
    usedOptions.add(m[1]);
@@ -792,8 +889,9 @@ if(calledFromCli){
    compiler:options.compiler,source:options.source,
    output:options.output||resolve(projectRoot,"build/guest.wasm"),
    exportName:options.export||"main",clang:options.clang||process.env.CLANG||"clang",
-   compilerSha256:options["compiler-sha256"],environment:options.environment,publication:options.publication||"legacy"
+   compilerSha256:options["compiler-sha256"],environment:options.environment,publication:options.publication||"legacy",indexUnit:options["index-unit"],cfgUnit:options["cfg-unit"]
   });
   console.log(JSON.stringify(record,null,2));
+  }
  }catch(error){console.error(error.stack||error.message);process.exitCode=1}
 }
