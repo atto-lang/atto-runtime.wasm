@@ -10,6 +10,7 @@ on:
       - '.github/workflows/scalar-v5-public-native-wasm.yml'
   push:
     branches:
+      - 'test/scalar-v5-public-llvm-required-20261202'
       - 'fix/scalar-v5-structured-file-diagnostic-20261204'
     paths:
       - '.github/workflows/scalar-v5-public-native-wasm.yml'
@@ -38,6 +39,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
+      - name: Execute host-only diagnostic classifier controls
+        run: node --test tests/oresllm-compiler-evidence.test.mjs tests/oresllm-scalar-type-rejection.test.mjs
       - name: Build pinned public LLVM compiler without credentials
         run: |
           set -euo pipefail
