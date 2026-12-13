@@ -1,0 +1,27 @@
+name: Freestanding Wasm scalar wire reference (HOST_ONLY)
+on:
+  pull_request:
+    paths: ['verification/scalar_wire_v1.c','verification/scalar_wire_v1.test.mjs','.github/workflows/scalar-wire-v1-wasm-reference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Compile and execute actual Wasm
+        run: |
+          set -euo pipefail
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          test "$(git hash-object verification/scalar_wire_v1.c)" = 09e024187e9dd9a38c45356ca30c195e0b25658d
+          test "$(git hash-object verification/scalar_wire_v1.test.mjs)" = 4574ab9f91dc4d5d7abdb1b88c7e7c429fd9d667
+          for opt in 0 3; do
+            clang --target=wasm32 -std=c17 -O"$opt" -Wall -Wextra -Werror -nostdlib -Wl,--no-entry -Wl,--export=normalize -Wl,--export=admitted -Wl,--export=bool_tag -Wl,--export=wire_byte verification/scalar_wire_v1.c -o "$RUNNER_TEMP/wire.wasm"
+            node verification/scalar_wire_v1.test.mjs "$RUNNER_TEMP/wire.wasm"
+          done
+          git diff --exit-code HEAD --
