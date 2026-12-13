@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdtemp,readFile,writeFile,mkdir,readdir,lstat} from 'node:fs/promises';
-import {rejectedOutputClean} from './borrow-admission-output-v1.mjs';
 import {tmpdir} from 'node:os';
+import {rejectedOutputClean,sourceIntact} from './borrow-admission-output-v1.mjs';
 import {join,isAbsolute} from 'node:path';
 import {compileOresToWasm,readBoundedRegularFile} from '../scripts/compile-ores.mjs';
 import {readAtomicRelease} from '../scripts/atomic-release.mjs';
@@ -13,7 +13,7 @@ import {cleanupRealCompilerWorkspace} from '../scripts/cleanup-real-compiler.mjs
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const gitBlob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
 const corpus=await readFile(new URL('./borrow-admission-executable-v1.mjs',import.meta.url));
-assert.equal(gitBlob(corpus),'d3dff47c7238574d7f6822aed25405337b75cf19');
+assert.equal(gitBlob(corpus),'dbcb74497e35cc77e1a5841404eb0a6a311edeb6');
 // These are the three shared explicit-legacy strings. The independent
 // runner uses the actual bridge and verifies publication directly;
 // no inferred-profile or self-test output can satisfy this receipt.
@@ -40,16 +40,19 @@ try{
   await mkdir(dir);
   const source=join(dir,'source.ores'),output=join(dir,'guest.wasm');
   await writeFile(source,code,{flag:'wx',mode:0o400});
-  const originalDirectory=await lstat(dir);
+  const originalDirectory=await lstat(dir),originalSource=await lstat(source);
+  const intact=()=>sourceIntact(dir,source,code,originalDirectory,originalSource);
   const build=()=>compileOresToWasm({compiler,compilerSha256:digest,source,output,environment:'browser',publication:'atomic'});
   if(!accept){
    await assert.rejects(build,e=>e.status===1&&e.signal===null&&e.stdout===''&&
      /^oreslang-llvmc: ownership violation: cannot mutate through shared class borrow(?: at byte [0-9]+)?(?: \[file: source\.ores\])?\s*$/.test(String(e.stderr)));
    assert.deepEqual(await readdir(dir),['source.ores'],'rejected source left artifacts');
-   assert.equal(rejectedOutputClean(dir,source,code,originalDirectory),true,'rejection changed source or output directory');
+   assert.equal(rejectedOutputClean(dir,source,code,originalDirectory,originalSource),true,'rejected compile changed source identity or output directory');
    rejections++;
   }else{
-   const receipt=await build(),release=await readAtomicRelease(output);
+   const receipt=await build();
+   assert.equal(intact(),true,'successful compile changed source identity or bytes');
+   const release=await readAtomicRelease(output);
    assert.equal(receipt.compilerSha256,digest);
    assert.equal(receipt.sourceSha256,sha(code));
    assert.equal(receipt.wasmSha256,sha(release.wasm));
@@ -62,6 +65,7 @@ try{
    assert.equal(result.admission.sha256,receipt.wasmSha256);
    values++;
   }
+  assert.equal(intact(),true,'case changed source identity or bytes');
   assert.equal(sha(await readFile(source)),sha(code));
   console.log(JSON.stringify({id,source_sha256:sha(code),scope:'explicit-legacy',result:accept?'executed-42':'semantic-rejection'}));
  }
