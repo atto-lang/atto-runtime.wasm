@@ -1,15 +1,17 @@
 // Explicit trusted compiler-output profile. Not a sandbox for arbitrary modules:
 // the synchronous guest must be bounded and must not loop or call unknown code.
-import {DualStdioShutdown} from './dual-stdio-shutdown.mjs';
-export async function runHostedDualStdioV1(module,stdout,stderr,deadline=5000){
+import {DualStdioShutdown,TripleStdioShutdown} from './dual-stdio-shutdown.mjs';
+export function runHostedDualStdioV1(module,stdout,stderr,deadline=5000){return runProfile(module,stdout,stderr,null,deadline,false);}
+export function runHostedTripleStdioV1(module,stdout,stderr,stdmeta=null,deadline=5000){return runProfile(module,stdout,stderr,stdmeta,deadline,true);}
+async function runProfile(module,stdout,stderr,stdmeta,deadline,triple){
   if(!(module instanceof WebAssembly.Module))throw new TypeError('compiled hosted module required');
   if(!Number.isSafeInteger(deadline)||deadline<1||deadline>60000)throw new RangeError('invalid shutdown deadline');
-  const namespace='atto.hosted.stdio.v1';
-  const expected=['stderr_record','stdout_record','shutdown'].sort();
+  const namespace=triple?'atto.hosted.triple-stdio.v1':'atto.hosted.stdio.v1';
+  const expected=['stderr_record','stdout_record','shutdown'];if(triple)expected.push('stdmeta_record');expected.sort();
   const imports=WebAssembly.Module.imports(module);
-  if(imports.length!==3||imports.some(x=>x.module!==namespace||x.kind!=='function')||
+  if(imports.length!==expected.length||imports.some(x=>x.module!==namespace||x.kind!=='function')||
      imports.map(x=>x.name).sort().join(',')!==expected.join(','))throw new TypeError('wrong hosted stdio ABI');
-  const host=new DualStdioShutdown(stdout,stderr,[1024,16384,1,1]);
+  const host=triple?new TripleStdioShutdown(stdout,stderr,stdmeta,[1024,16384,1,1]):new DualStdioShutdown(stdout,stderr,[1024,16384,1,1]);
   let instance,called=false,intended=null,bytes=0,records=0,admissionFailure=null;
   function admit(fd,p,n){
     if(called||!instance)throw new Error('admission outside guest turn');
@@ -27,6 +29,7 @@ export async function runHostedDualStdioV1(module,stdout,stderr,deadline=5000){
   }
   instance=new WebAssembly.Instance(module,{[namespace]:{
     stdout_record:(p,n)=>admit('stdout',p,n),stderr_record:(p,n)=>admit('stderr',p,n),
+    ...(triple?{stdmeta_record:(p,n)=>admit('stdmeta',p,n)}:{}),
     shutdown:status=>{
       if(!instance||called||!Number.isInteger(status)||status<0||status>255||
          (admissionFailure!==null&&status!==74))throw new Error('invalid shutdown handoff');
