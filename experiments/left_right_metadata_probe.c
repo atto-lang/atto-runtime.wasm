@@ -44,15 +44,20 @@ unsigned publish(U64 expected,U64 k0,U64 v0,U64 k1,U64 v1,U64 k2,U64 v2,U64 k3,U
     }
     leave();return result;
 }
-/* idle=0, waiting=1, repaired=2, busy=3 */
-unsigned step(void) {
+/* idle=0, waiting=1, repaired=2, busy=3, pending=4 */
+unsigned step_budgeted(unsigned max_slots) {
     if(!enter())return 3;
     if(!pending){leave();return 0;}
-    while(cursor<N){
+    if(!max_slots){leave();return 4;}
+    unsigned scanned=0;
+    while(cursor<N&&scanned<max_slots){
+        scanned++;
         if(!watching){observed=LOAD(&tickets[cursor]);watching=1;}
         if((observed&1)&&LOAD(&tickets[cursor])==observed){leave();return 1;}
         cursor++;watching=0;
     }
+    if(cursor<N){leave();return 4;}
     for(unsigned j=0;j<9;j++)STORE(&cells[old][j],LOAD(&cells[1-old][j]));
     pending=0;leave();return 2;
 }
+unsigned step(void){return step_budgeted(N);}
