@@ -22,7 +22,7 @@ try{
    assert.equal(r.exitCode,7);assert.equal(r.guestFailure,null);assert.equal(r.admissionFailure,null);
    assert.deepEqual(got,[['out\n'],['err\n'],['é\n','😀\n']]);assert.deepEqual(flushed,[1,1,1]);}
   {const {got,ends}=mk();const r=await run(mod,ends[0],ends[1]);await r.quiescence;
-   assert.equal(r.exitCode,74);assert.equal(r.guestFailure,null);assert.equal(r.admissionFailure,'METADATA_UNAVAILABLE');assert.deepEqual(got,[['out\n'],[],[]]);}
+   assert.equal(r.exitCode,7);assert.equal(r.guestFailure,null);assert.equal(r.admissionFailure,null);assert.deepEqual(got,[['out\n'],['é\n','err\n','😀\n'],[]]);assert.strictEqual(r.stderr,r.stdmeta);}
   for(const [guest,status] of [[mod,7],[zero,74]])for(const phase of ['write','flush']){
    const {got,ends}=mk();const bad={write:async()=>{if(phase==='write')throw Error('write');},flush:async()=>{if(phase==='flush')throw Error('flush');}};
    const r=await run(guest,ends[0],ends[1],bad);await r.quiescence;assert.equal(r.exitCode,status);assert.equal(r.stdmeta.code,phase==='write'?'SINK_FAILURE':'FLUSH_FAILURE');assert.deepEqual(got.slice(0,2),[['out\n'],['err\n']]);
