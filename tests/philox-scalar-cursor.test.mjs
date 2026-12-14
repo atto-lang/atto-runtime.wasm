@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {compileOresToWasm} from '../scripts/compile-ores.mjs';
+for(const scenario of ['normal','carry','terminal'])test('actual scalar cursor '+scenario,async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'philox-cursor-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {PHILOX_LLVM_COMPILER:compiler,PHILOX_LLVM_COMPILER_SHA256:compilerSha256,PHILOX_WASM_BUILTINS:compilerBuiltins,PHILOX_WASM_BUILTINS_SHA256:compilerBuiltinsSha256}=process.env;
+  assert.ok(compiler&&compilerSha256&&compilerBuiltins&&compilerBuiltinsSha256);
+  const output=join(dir,'guest.wasm');
+  const receipt=await compileOresToWasm({compiler,compilerSha256,compilerBuiltins,compilerBuiltinsSha256,source:resolve('tests/fixtures/philox-cursor-'+scenario+'.atto'),output,clang:'clang-18',operatorProfile:'canonical-i64-v5'});
+  assert.equal(receipt.compilerBuiltinsSha256,compilerBuiltinsSha256);
+  const binary=await readFile(output);
+  assert.ok(WebAssembly.validate(binary));
+  const {instance,module}=await WebAssembly.instantiate(binary,{});
+  assert.deepEqual(WebAssembly.Module.imports(module),[]);
+  assert.equal(instance.exports.main(),42n);
+  console.log('PHILOX_SCALAR_CURSOR_PASS scenario='+scenario);
+});
