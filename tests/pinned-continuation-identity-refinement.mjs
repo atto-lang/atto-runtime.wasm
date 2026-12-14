@@ -96,3 +96,37 @@ for(const terminal of ['success','failure','cancelled','timed_out','closed']){
   assert.equal(b.release(ticket,1,peer),true);
 }
 console.log('WASM_FULL_CAPACITY_RETIREMENT_PASS terminals=5 capacity=64');
+
+// Explicit separation of terminal settlement, broker acknowledgement, resume
+// execution and retained loans. A host receipt is not a real Wasm memory pin.
+for(const terminal of ['success','failure','cancelled','timed_out','closed']){
+  for(const order of [[0,1],[1,0]]){
+    for(let round=0;round<32;round++){
+      const gate=new PinnedContinuationGate(ticket);
+      const receipts=[gate.acquire(ticket,1,'shared'),gate.acquire(ticket,2,'shared')];
+      assert.ok(receipts.every(Boolean));
+      assert.equal(gate.settle(ticket,terminal),true);
+      assert.equal(gate.claimResume(ticket),false);
+      assert.equal(gate.tryRetire(ticket),false);
+      assert.equal(gate.brokerAcknowledge(ticket),true);
+      assert.equal(gate.claimResume(ticket),true);
+      assert.equal(gate.acquire(ticket,3,'shared'),null);
+      assert.equal(gate.release(ticket,order[0]+1,receipts[order[0]]),true);
+      assert.equal(gate.tryRetire(ticket),false);
+      if(round%2===0){
+        assert.equal(gate.release(ticket,order[1]+1,receipts[order[1]]),true);
+        assert.equal(gate.tryRetire(ticket),false);
+        assert.equal(gate.finishResume(ticket),true);
+      }else{
+        assert.equal(gate.finishResume(ticket),true);
+        assert.equal(gate.tryRetire(ticket),false);
+        assert.equal(gate.release(ticket,order[1]+1,receipts[order[1]]),true);
+      }
+      assert.equal(gate.tryRetire(ticket),true);
+      assert.equal(gate.tryRetire(ticket),false);
+      assert.equal(gate.claimResume(ticket),false);
+      assert.equal(gate.terminal,terminal);
+    }
+  }
+}
+console.log('WASM_HELD_RESUME_RETIREMENT_PASS histories=320');
