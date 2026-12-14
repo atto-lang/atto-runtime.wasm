@@ -29,16 +29,18 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
-          test "$(git hash-object src/physical-reservation-ledger-v1.mjs)" = 63202a8c7c57f79ebe45d4d5d8ee67fd2f805527
+          test "$(git hash-object src/physical-reservation-ledger-v1.mjs)" = 472ab6dd6945d3e42c81d458f488162af5875382
           test "$(git hash-object verification/formal/physical-reservation-accounting-v1.smt2)" = 3c5771da1635bf517fe3e000beb6f074f5205a60
           if ! command -v z3; then
             timeout 180 sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq
             timeout 180 sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y --no-install-recommends z3
           fi
           z3 --version
-          actual="$(timeout 45 z3 -smt2 verification/formal/physical-reservation-accounting-v1.smt2)"
-          printf '%s\n' "$actual"
-          test "$actual" = "$(printf '%s\n' unsat unsat unsat unsat unsat unsat sat sat sat sat)"
+          timeout 45 z3 -smt2 verification/formal/physical-reservation-accounting-v1.smt2 > "$RUNNER_TEMP/accounting.actual" 2> "$RUNNER_TEMP/accounting.stderr"
+          test ! -s "$RUNNER_TEMP/accounting.stderr"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat sat sat sat sat > "$RUNNER_TEMP/accounting.expected"
+          diff -u "$RUNNER_TEMP/accounting.expected" "$RUNNER_TEMP/accounting.actual"
+          cat "$RUNNER_TEMP/accounting.actual"
           echo 'PHYSICAL_RESERVATION_ACCOUNTING_ABSTRACT_PASS unsat=6 sat=4 physical_release=NOT_OBSERVED'
           git diff --exit-code HEAD
           git log -1 --format='SOURCE_HEAD_TREE_AFTER %H %T'
