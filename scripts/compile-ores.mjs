@@ -666,7 +666,7 @@ export async function checkDelegatedPortableDiagnostics({compiler,source,compile
  }finally{await rm(scratch,{recursive:true,force:true})}
 }
 
-export async function compileOresToWasm({compiler,source,output,exportName="main",clang=process.env.CLANG||"clang",compilerSha256,environment,publication="legacy",wasmLinker,checkedOverflowOperation,operatorProfile="legacy",indexUnit,cfgUnit}){
+export async function compileOresToWasm({compiler,source,output,exportName="main",clang=process.env.CLANG||"clang",compilerSha256,environment,publication="legacy",wasmLinker,checkedOverflowOperation,operatorProfile="legacy",indexUnit,cfgUnit,compilerBuiltins,compilerBuiltinsSha256}){
  if(indexUnit!==undefined&&cfgUnit!==undefined&&indexUnit!==cfgUnit)
   throw Error("declaration and CFG logical unit must match");
  if(indexUnit!==undefined||cfgUnit!==undefined){
@@ -679,6 +679,22 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  absolute(source,"source");
  absolute(output,"output");
  if (wasmLinker !== undefined) absolute(wasmLinker,"wasm linker");
+ // Opt-in static compiler-rt archive for freestanding checked arithmetic.
+ // Until the portable manifest schema binds this extra input, admit only
+ // legacy publication with an explicit provenance sidecar.
+ let builtinSnapshot=null;
+ if(compilerBuiltins!==undefined||compilerBuiltinsSha256!==undefined){
+  if(publication!=="legacy"||environment!==undefined)
+   throw Error("compiler builtins currently require legacy provenance-only publication");
+  absolute(compilerBuiltins,"compiler builtins");
+  if(typeof compilerBuiltinsSha256!=="string"||!/^[a-f0-9]{64}$/.test(compilerBuiltinsSha256))
+   throw Error("compiler builtins require an exact SHA-256 pin");
+  builtinSnapshot=await readBoundedRegularFile(compilerBuiltins,16*1024*1024,"compiler builtins exceed 16 MiB archive budget");
+  if(!builtinSnapshot.bytes.subarray(0,8).equals(Buffer.from("!<arch>\n")))
+   throw Error("compiler builtins must be a regular non-thin archive");
+  if(sha(builtinSnapshot.bytes)!==compilerBuiltinsSha256)
+   throw Error("compiler builtins SHA-256 does not match pinned hash");
+ }
  const sourceExtension=extname(source).toLowerCase();
  if(sourceExtension!==".atto"&&sourceExtension!==".ores")
   throw Error("source file must use canonical .atto or legacy .ores extension");
@@ -717,7 +733,7 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  for(const destination of [published,published+".provenance.json",published+".artifact.json",published+".current.json",published+".releases"]){
   try{
    const existing=await stat(destination);
-   if([sourceStat,compilerStat].some(input=>
+   if([sourceStat,compilerStat,...(builtinSnapshot?[builtinSnapshot.stat]:[])].some(input=>
       input.dev===existing.dev&&input.ino===existing.ino))
     throw Error("output or artifact metadata path overlaps a compiler/source input");
   }catch(error){if(error?.code!=="ENOENT")throw error}
@@ -825,11 +841,16 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  if(ir.length>2*1024*1024)throw Error("generated IR exceeds 2 MiB");
  // Avoid shell expansion and avoid relying on persistent temporary LLVM IR.
  // Clang reads the native compiler's verified stdout as LLVM IR.
+ const stagedBuiltins=join(scratch,"compiler-builtins.a");
+ if(builtinSnapshot)await writeFile(stagedBuiltins,builtinSnapshot.bytes,{mode:0o400,flag:"wx"});
  run(clang,[...(wasmLinker ? ["-fuse-ld="+wasmLinker] : []),
    "--target=wasm32","-x","ir","-Oz","-nostdlib",
    "-Wl,--no-entry","-Wl,--export="+exportName,
    "-Wl,--initial-memory=131072","-Wl,--max-memory=131072",
-   "-o",provisional,"-"],{input:ir,cwd:scratch});
+   "-o",provisional,"-",...(builtinSnapshot?["-x","none",stagedBuiltins]:[])],{input:ir,cwd:scratch});
+ if(builtinSnapshot&&(sha((await readBoundedRegularFile(stagedBuiltins,16*1024*1024)).bytes)!==compilerBuiltinsSha256||
+   sha((await readBoundedRegularFile(compilerBuiltins,16*1024*1024)).bytes)!==compilerBuiltinsSha256))
+  throw Error("compiler builtins changed during linking");
  const wasm=(await readBoundedRegularFile(provisional,MAX_WASM_BYTES,
   "linked Wasm exceeds 16 MiB artifact budget")).bytes;
  // Validate strict no-managed-guest policy before engine compilation.
@@ -851,6 +872,7 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
   schemaVersion:1,kind:"llvm-ores-to-wasm32-core-experimental",treeShaking:"llvm-direct-calls-v1",
   compilerSha256:actualCompilerHash,sourceSha256:sha(sourceBytes),
   llvmIrSha256:sha(Buffer.from(ir,"utf8")),wasmSha256:sha(wasm),
+  ...(builtinSnapshot?{compilerBuiltinsSha256}:{}),
   exportName,importCount:imports.length,wasmBytes:wasm.length,
   clangVersion:run(clang,["--version"],{cwd:scratch}).split("\n")[0],
   note:"Binary provenance: exact compiler executable bytes, not proof of source-repository commit or feature parity."
