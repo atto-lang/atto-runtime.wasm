@@ -70,10 +70,41 @@ test("Wasm M0 checks malformed UTF-8 and unterminated comments before compiler",
 
 test("Wasm compiler bridge calls durable capability gate before compiler execution", () => {
   const text = readFileSync(new URL("../scripts/compile-ores.mjs", import.meta.url), "utf8");
-  const call = text.indexOf(" rejectUnsupportedDurableM0Source(sourceBytes);");
-  const staging = text.indexOf(" const scratch=await mkdtemp(");
+  // The earlier standalone diagnostic helper has its own scratch directory.
+  // Check the actual compile entrypoint and its first staging operation.
+  const start = text.indexOf("export async function compileOresToWasm(");
+  assert.ok(start >= 0, "missing compiler entrypoint");
+  const body = text.slice(start);
+  const call = body.indexOf(" rejectUnsupportedDurableM0Source(sourceBytes);");
+  const staging = body.indexOf(" const scratch=await mkdtemp(");
   assert.ok(call > 0 && staging > call,
     "source admission must precede compiler staging / guest artifact writes");
+});
+
+test("Wasm compile entrypoint rejects durable source without executing compiler or publishing files", async t => {
+  const {mkdtemp, writeFile, readdir, rm} = await import("node:fs/promises");
+  const {tmpdir} = await import("node:os");
+  const {join} = await import("node:path");
+  const {compileOresToWasm} = await import("../scripts/compile-ores.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "atto-durable-denial-"));
+  t.after(() => rm(dir, {recursive:true,force:true}));
+  const source = join(dir,"source.atto"), compiler = join(dir,"compiler"), output = join(dir,"guest.wasm");
+  // A real executable negative-control sentinel, not an Atto compiler.
+  // Any invocation produces an unmistakable error instead of a guest.
+  const sentinel = "#!/bin/sh\nprintf 'DURABLE_SENTINEL_EXECUTED\\n' >&2\nexit 97\n";
+  await writeFile(compiler,sentinel,{mode:0o700});
+  const compilerSha256 = createHash("sha256").update(sentinel).digest("hex");
+  for (const input of forbidden) {
+    await writeFile(source,input);
+    await assert.rejects(compileOresToWasm({compiler,source,output,compilerSha256}),
+      error => {
+        assert.match(error.message,/DURABLE_M0_BACKEND_UNSUPPORTED: Wasm durable (activity|workflow)/);
+        assert.doesNotMatch(error.message,/DURABLE_SENTINEL_EXECUTED/);
+        return true;
+      });
+    assert.deepEqual((await readdir(dir)).sort(),["compiler","source.atto"],
+      "rejected compilation must not publish or retain staging files");
+  }
 });
 
 test("Wasm M0 golden manifest reference is byte/sha-identical to LLVM and .NET contract", () => {
