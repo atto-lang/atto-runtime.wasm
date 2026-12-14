@@ -6,19 +6,23 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {runHostedDualStdioV1} from '../src/hosted-dual-stdio-v1.mjs';
 import {runHostedDualStdioV1 as runtime} from '../runtime/hosted-dual-stdio-v1.mjs';
+assert.equal(process.argv.length,3,'exactly one attoc executable required');
 const compiler=resolve(process.argv[2]);const dir=mkdtempSync(join(tmpdir(),'atto-capacity-'));let seq=0;
 function compile(records,success=true){
  const prefix=join(dir,String(seq++)),src=prefix+'.atto',out=prefix+'.wasm';
  writeFileSync(src,'pub fnc main(): int {\n'+records.map(([fd,s])=>'stdio.'+fd+'.write_line('+JSON.stringify(s)+');\n').join('')+'return 1;\n}\n');
  const r=spawnSync(compiler,['--hosted-dual-stdio-v1',src,'-o',out],{timeout:10000});
  assert.ifError(r.error);assert.equal(r.signal,null);
- if(!success){assert.equal(r.status,1);assert.equal(existsSync(out),false);return;}
+ if(!success){assert.equal(r.status,1);assert.match(r.stderr.toString(),/\bE_HOSTED_DUAL_STDIO\b/);assert.equal(existsSync(out),false);return;}
  assert.equal(r.status,0,r.stderr.toString());return new WebAssembly.Module(readFileSync(out));
 }
 try{
  const cases=[...['out','err','mixed'].map(mode=>Array.from({length:1024},(_,i)=>[mode==='mixed'?(i%2?'err':'out'):mode,String(i).padStart(4,'0')+'abcdefghijk'])),
   [['out','\uFEFF'+'a'.repeat(252)],['err','😀'+'b'.repeat(251)]]];
- for(const records of cases){
+ for(const [caseIndex,records] of cases.entries()){
+  const sizes=records.map(([,s])=>Buffer.byteLength(s+'\n','utf8'));
+  if(caseIndex<3){assert.equal(records.length,1024);assert.equal(sizes.reduce((a,b)=>a+b,0),16384);}
+  else assert.deepEqual(sizes,[256,256]);
   const module=compile(records);
   for(const run of [runHostedDualStdioV1,runtime]){
    const got=[[],[]];let flushes=0;
