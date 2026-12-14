@@ -66,3 +66,33 @@ assert.equal(counts.steps,counts.accepted+counts.denied);
 assert.deepEqual(counts,{histories:248835,steps:1244197,accepted:382719,denied:861478,wrongOwner:31800,replay:6651,retirements:4,blockedLoans:3,repeatOwner:21137,foreign:3});
 for(const key of ['wrongOwner','replay','retirements','blockedLoans','repeatOwner','foreign'])assert.ok(counts[key]>0,key);
 console.log('WASM_PINNED_IDENTITY_PASS '+JSON.stringify(counts));
+
+// Full capacity, reused identity, and physical retirement under every terminal kind.
+for(const terminal of ['success','failure','cancelled','timed_out','closed']){
+  const a=new PinnedContinuationGate(ticket), b=new PinnedContinuationGate(ticket);
+  const peer=b.acquire(ticket,1,'shared');
+  const receipts=Array.from({length:64},(_,i)=>a.acquire(ticket,i%4+1,'shared'));
+  assert.equal(new Set(receipts).size,64);assert.ok(receipts.every(Boolean));
+  assert.equal(a.liveReceipts,64);assert.equal(a.acquire(ticket,1,'shared'),null);
+  assert.equal(a.acquire(ticket,1,'exclusive'),null);
+  assert.equal(a.release(ticket,1,peer),false);
+  assert.equal(b.release(ticket,1,receipts[0]),false);
+  assert.equal(a.release(ticket,1,receipts[0]),true);
+  const replacement=a.acquire(ticket,1,'shared');assert.ok(replacement);
+  assert.notEqual(replacement,receipts[0]);assert.equal(a.release(ticket,1,receipts[0]),false);
+  assert.equal(a.liveReceipts,64);
+  assert.equal(a.settle(ticket,terminal),true);
+  assert.equal(a.brokerAcknowledge(ticket),true);assert.equal(a.claimResume(ticket),true);
+  assert.equal(a.finishResume(ticket),true);assert.equal(a.tryRetire(ticket),false);
+  assert.equal(a.acquire(ticket,1,'shared'),null);
+  for(let i=63;i>=1;i--){
+    assert.equal(a.release(ticket,i%4+1,receipts[i]),true);
+    assert.equal(a.release(ticket,i%4+1,receipts[i]),false);
+    assert.equal(a.tryRetire(ticket),false);
+  }
+  assert.equal(a.release(ticket,1,replacement),true);
+  assert.equal(a.tryRetire(ticket),true);assert.equal(a.tryRetire(ticket),false);
+  assert.equal(a.liveReceipts,0);assert.equal(b.liveReceipts,1);
+  assert.equal(b.release(ticket,1,peer),true);
+}
+console.log('WASM_FULL_CAPACITY_RETIREMENT_PASS terminals=5 capacity=64');
