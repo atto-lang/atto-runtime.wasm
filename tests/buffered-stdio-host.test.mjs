@@ -149,3 +149,34 @@ test('sealed stdout drain does not gate stderr and abort never becomes successfu
   } finally {release.open();out.abort();err.abort();}
  }
 });
+
+// Canonical physical-only retirement witness must agree across both copies;
+// legacy outcome-bearing physicallyDrained remains compatible in runtime/.
+test('physical quiescence is independent of sticky delivery failure', {timeout:5000}, async()=>{
+ for(const modulePath of ['../src/buffered-stdio-host.mjs','../runtime/buffered-stdio-host.mjs']){
+  const {BufferedStdioHost:Host}=await import(modulePath);
+  const entered=gate(),release=gate();
+  const q=new Host(async()=>{entered.open();await release.promise;},2,3,2,4);
+  try {
+   const first=q.admit('a');assert.equal((await first.admitted).ok,true);await entered.promise;
+   const big=q.admit('bbb'),small=q.admit('c');
+   assert.equal(q.tryAdmitImmediate(''),null);
+   assert.equal((await q.admit('').admitted).code,'WAITER_QUOTA');
+   assert.equal(big.cancel(),true);assert.equal((await big.admitted).code,'CANCELLED');
+   assert.equal((await small.admitted).ok,true);
+   const close=q.seal();assert.equal(q.abort('TEST_ABORT'),true);
+   assert.equal((await close).code,'TEST_ABORT');
+   assert.equal((await first.delivered).code,'TEST_ABORT');
+   assert.equal((await small.delivered).code,'TEST_ABORT');
+   assert.equal(q.accounting.acceptedBytes,1);
+   assert.ok(q.quiescence instanceof Promise);
+   let retired=false;void q.quiescence.then(()=>{retired=true;});
+   await Promise.resolve();assert.equal(retired,false);
+   release.open();assert.deepEqual(await q.quiescence,{ok:true});
+   if(q.physicallyDrained)assert.deepEqual(await q.physicallyDrained,{ok:false,code:'TEST_ABORT'});
+   assert.equal(q.accounting.acceptedRecords,0);assert.equal(q.accounting.acceptedBytes,0);
+   assert.equal((await first.delivered).code,'TEST_ABORT');
+   assert.equal((await q.seal()).code,'TEST_ABORT');
+  } finally {release.open();q.abort();}
+ }
+});
