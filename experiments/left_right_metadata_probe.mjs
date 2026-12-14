@@ -14,6 +14,16 @@ function valid(t){
     if(k===0n){if(v!==0n)return false;ended=true;}else if(ended||k<=prev)return false;else prev=k;
   }return true;
 }
+// Capture each input word once before validating; never call caller-owned
+// slice/iterator methods or run caller accessors under the writer gate.
+function copyTable(t){
+  try{
+    if(!Array.isArray(t)||t.length!==8)return null;
+    const copy=[];
+    for(let i=0;i<8;i++)copy[i]=t[i];
+    return valid(copy)?copy:null;
+  }catch{return null;}
+}
 function nextTable(v,id){
   assert(valid(v.table));const t=v.table.slice();
   assert.equal(t[3],MAX^t[1]);assert.equal(t[7],MAX^t[5]);
@@ -30,6 +40,22 @@ async function checks(make){
   assert.equal(a.publish(f,empty()),'repair_pending');assert.equal(a.step(),'repaired');
   assert.equal(a.publish(f,empty()),'published');assert.equal(a.step(),'repaired');assert.equal(a.publish(t,initial()),'stale');
   const e=await make(MAX,empty());assert.equal(e.publish(e.read(0),initial()),'exhausted');
+  // Caller-controlled copying must not substitute a different batch after validation.
+  const h=await make(0n,empty()),h0=h.read(0),input2=initial();
+  input2.slice=()=>[0n,1n,0n,0n,0n,0n,0n,0n];
+  input2[Symbol.iterator]=function*(){yield 1n;yield MAX+2n;yield* [2n,MAX,3n,0n,4n,MAX];};
+  assert.equal(h.publish(h0,input2),'published');
+  assert.deepEqual(h.read(0),{revision:1n,table:initial()});assert.equal(h.step(),'repaired');
+  let accesses=0;const changing=initial();
+  Object.defineProperty(changing,'1',{get(){return ++accesses===1?7n:MAX+1n;}});
+  assert.equal(h.publish(h.read(0),changing),'published');
+  assert.equal(accesses,1);const expected=initial();expected[1]=7n;
+  assert.deepEqual(h.read(0),{revision:2n,table:expected});assert.equal(h.step(),'repaired');
+  const throwing=initial();Object.defineProperty(throwing,'1',{get(){throw Error('caller getter');}});
+  assert.equal(h.publish(h.read(0),throwing),'invalid');
+  const revoked=Proxy.revocable(initial(),{});revoked.revoke();
+  assert.equal(h.publish(h.read(0),revoked.proxy),'invalid');
+  assert.deepEqual(h.read(0),{revision:2n,table:expected});assert.equal(h.step(),'idle');
 }
 
 const u=x=>BigInt.asUintN(64,x);
@@ -40,8 +66,8 @@ async function instance(module,memory){
     const s=Object.freeze({revision:u(e.read_revision(id)),table:Object.freeze(Array.from({length:8},(_,k)=>u(e.read_value(id,k))))});
     tokens.set(s,s.revision);return s;
   },publish(s,t){
-    if(!tokens.has(s))return 'foreign';if(!valid(t))return 'invalid';
-    return ['invalid','published','stale','exhausted','repair_pending','busy'][e.publish(tokens.get(s),...t)];
+    if(!tokens.has(s))return 'foreign';const copy=copyTable(t);if(!copy)return 'invalid';
+    return ['invalid','published','stale','exhausted','repair_pending','busy'][e.publish(tokens.get(s),copy[0],copy[1],copy[2],copy[3],copy[4],copy[5],copy[6],copy[7])];
   },step(){return ['idle','waiting','repaired','busy'][e.step()];}};
 }
 async function fresh(module,r,t){
