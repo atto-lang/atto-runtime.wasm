@@ -1,4 +1,4 @@
-name: Literal-divisor scalar Philox Wasm guest
+name: Compact bitwise scalar Philox Wasm guest
 on:
   pull_request:
     paths:
@@ -6,6 +6,7 @@ on:
       - 'src/**'
       - 'tests/philox-literal-divisor.test.mjs'
       - 'tests/fixtures/philox-word-at-literal-divisor.atto'
+      - 'tests/fixtures/philox-word-at-compact-bitwise.atto'
       - '.github/workflows/rng-literal-divisor.yml'
   push:
     branches: [test/rng-literal-divisor-guest-v1]
@@ -28,6 +29,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse 'HEAD^{tree}'
           test "$(git hash-object tests/fixtures/philox-word-at-literal-divisor.atto)" = a9b13dba458d45359a6ae7de6d7afa3882317d7b
+          test "$(git hash-object tests/fixtures/philox-word-at-compact-bitwise.atto)" = cfe824073340a463924b34a58b3b9edf49b60ce3
           export GIT_TERMINAL_PROMPT=0
           work="$(mktemp -d "$RUNNER_TEMP/philox.XXXXXXXX")"
           trap 'rm -rf -- "$work"' EXIT
@@ -44,7 +46,7 @@ jobs:
           export PHILOX_LLVM_COMPILER="$work/build/oreslang-llvmc"
           export PHILOX_LLVM_COMPILER_SHA256="$(sha256sum "$PHILOX_LLVM_COMPILER" | cut -d' ' -f1)"
           node --test tests/philox-literal-divisor.test.mjs | tee "$work/receipt"
-          grep -Fx '# PHILOX_LITERAL_DIVISOR_SCALAR_PASS cases=26 wasm32' "$work/receipt"
+          grep -Fx '# PHILOX_COMPACT_BITWISE_SCALAR_PASS cases=26 wasm32' "$work/receipt"
           grep -Fx '# pass 1' "$work/receipt"
           grep -Fx '# fail 0' "$work/receipt"
           grep -Fx '# skipped 0' "$work/receipt"
