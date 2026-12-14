@@ -66,3 +66,28 @@ test('fast-path abort retains physical charge until sink exit',async()=>{
  void q.quiescence.then(()=>{exited=true;});await tick();assert.equal(exited,false);
  release.open();await q.quiescence;assert.equal(q.accounting.acceptedBytes,0);
 });
+
+test('independent tenant stderr drains despite stdout abort and physical debt',{timeout:5000},async()=>{
+ const entered=gate(),release=gate(),diagnostic=[];
+ const out=new TenantStdioAdmission(async()=>{entered.open();await release.promise;},1,8,2,8);
+ const err=new TenantStdioAdmission(async s=>{diagnostic.push(s);},1,8,2,8);
+ try {
+  assert.equal(out.tryAdmitImmediate(1,1,'full').ok,true);await entered.promise;
+  const keep=out.admit(1,2,'tail').ticket;
+  assert.equal(err.takeReady(1,2,keep).code,'STALE');
+  assert.equal(out.takeReady(1,2,keep).pending,true);
+  assert.equal(err.tryAdmitImmediate(1,1,'diag\n').ok,true);
+  assert.equal(out.abort(),true);await tick();
+  assert.equal(out.takeReady(1,2,keep).code,'ABORTED');
+  assert.equal(out.accounting.acceptedBytes,4);
+  let exited=false;void out.quiescence.then(()=>{exited=true;});
+  const after=err.admit(1,1,'after\n').ticket;
+  for(let i=0;i<100&&err.accounting.pendingRecords;i++)await new Promise(r=>setTimeout(r,1));
+  await tick();assert.equal(err.takeReady(1,1,after).ok,true);
+  assert.equal((await err.seal()).ok,true);
+  assert.deepEqual(diagnostic,['diag\n','after\n']);assert.equal(exited,false);
+  release.open();await out.quiescence;
+  assert.equal(out.accounting.acceptedBytes,0);
+  assert.equal((await out.seal()).code,'ABORTED');
+ } finally {release.open();out.abort();err.abort();}
+});
