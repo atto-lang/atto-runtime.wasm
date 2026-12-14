@@ -6,6 +6,7 @@ on:
       - 'src/**'
       - 'tests/philox-word-at.test.mjs'
       - 'tests/fixtures/philox-word-at-v1.atto'
+      - 'tests/fixtures/philox-word-at-scalar-v1.atto'
       - '.github/workflows/philox-scalar-guest.yml'
   push:
     branches: [test/philox-scalar-guest-v1]
@@ -28,6 +29,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse 'HEAD^{tree}'
           test "$(git hash-object tests/fixtures/philox-word-at-v1.atto)" = 87e0e295357af9839ed45a8fa628abdfa2930495
+          test "$(git hash-object tests/fixtures/philox-word-at-scalar-v1.atto)" = 7e03375e36d445e95aea88aca7f337001c19e1b8
           export GIT_TERMINAL_PROMPT=0
           work="$(mktemp -d "$RUNNER_TEMP/philox.XXXXXXXX")"
           trap 'rm -rf -- "$work"' EXIT
@@ -44,8 +46,9 @@ jobs:
           export PHILOX_LLVM_COMPILER="$work/build/oreslang-llvmc"
           export PHILOX_LLVM_COMPILER_SHA256="$(sha256sum "$PHILOX_LLVM_COMPILER" | cut -d' ' -f1)"
           node --test tests/philox-word-at.test.mjs | tee "$work/receipt"
-          grep -Fx '# PHILOX_WORD_AT_GUEST_PASS cases=26 wasm32' "$work/receipt"
-          grep -Fx '# pass 1' "$work/receipt"
+          grep -Fx '# PHILOX_SCALAR_PROJECTION_PASS cases=26 wasm32' "$work/receipt"
+          grep -Fx '# PHILOX_TYPED_ADT_UNSUPPORTED_NO_ARTIFACT' "$work/receipt"
+          grep -Fx '# pass 2' "$work/receipt"
           grep -Fx '# fail 0' "$work/receipt"
           grep -Fx '# skipped 0' "$work/receipt"
           git diff --exit-code HEAD --
