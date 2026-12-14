@@ -45,7 +45,11 @@ jobs:
           git -C "$work/llvm" diff --exit-code HEAD --
           export PHILOX_LLVM_COMPILER="$work/build/oreslang-llvmc"
           export PHILOX_LLVM_COMPILER_SHA256="$(sha256sum "$PHILOX_LLVM_COMPILER" | cut -d' ' -f1)"
-          export PHILOX_WASM_BUILTINS="$(realpath "$(clang-18 --target=wasm32 -print-libgcc-file-name)")"
+          mapfile -t builtin_candidates < <(dpkg -L libclang-rt-18-dev-wasm32 | grep -E '/libclang_rt[.]builtins-wasm32[.]a$')
+          test "${#builtin_candidates[@]}" = 1
+          export PHILOX_WASM_BUILTINS="$(realpath -e "${builtin_candidates[0]}")"
+          printf 'COMPILER_RT_ARCHIVE %s\n' "$PHILOX_WASM_BUILTINS"
+          dpkg-query -W libclang-rt-18-dev-wasm32
           test -f "$PHILOX_WASM_BUILTINS"
           export PHILOX_WASM_BUILTINS_SHA256="$(sha256sum "$PHILOX_WASM_BUILTINS" | cut -d' ' -f1)"
           node --test tests/philox-literal-divisor.test.mjs | tee "$work/receipt"
