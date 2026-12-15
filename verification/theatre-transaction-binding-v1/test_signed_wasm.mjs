@@ -19,15 +19,18 @@ const pubs=['8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c','
 const sigs=['7753074777750a67751bd2d8a70e20a3bf19a2ea2f8147e10387ffadc89952e1f7cdca373142445573a883b0e5093b15f583dbeb5899bfbf19383d5fc3d9fc05','21d98602258ccc8f3c9b3ce16767d4f36bdf3473d5b233c69c4982b81cf44d5ad6df7adefdd48b87eea90ca9ea6daaccf280875d8e551d8eba84c52c60f8810d','a94184fcb3cda40355d35d8aab1c8f1d0b4d3a7afe2e460fcd7f2abbbb3c68ed52fbe8cc352d0258bd28746201651f68a987a1d9e3a60c0acac9dd306bf98e04'];
 const keys=new Map(parts.map((p,i)=>[p.subarray(0,24).toString('hex'),createPublicKey({key:Buffer.concat([Buffer.from('302a300506032b6570032100','hex'),Buffer.from(pubs[i],'hex')]),format:'der',type:'spki'})]));
 const rs=parts.map((p,i)=>({record:Buffer.concat([h,p]),sig:Buffer.from(sigs[i],'hex')}));
-function admit(s,ps,receipts){
+function admit(s,ps,receipts,enrollment=keys){
   // Bounded immutable snapshots; no callback or await between verification and gate.
   if(ps.length<1||ps.length>32||receipts.length!==ps.length)return false;
   const p=ps.map(b=>Buffer.from(b)),r=receipts.map(x=>({record:Buffer.from(x.record),sig:Buffer.from(x.sig)}));
   if(p.some(b=>b.length!==56)||r.some(x=>x.record.length!==88||x.sig.length!==64))return false;
+  if(enrollment.size!==p.length||p.some(b=>!enrollment.has(b.subarray(0,24).toString('hex'))))return false;
+  const encoded=new Set([...enrollment.values()].map(k=>k.export({type:'spki',format:'der'}).toString('hex')));
+  if(encoded.size!==enrollment.size)return false;
   const digest=load(Buffer.from(s),p);if(!digest)return false;
   ev.fill(0);digest.copy(ev);
   for(let i=0;i<r.length;i++){
-    const {record,sig}=r[i],key=keys.get(record.subarray(32,56).toString('hex'));
+    const {record,sig}=r[i],key=enrollment.get(record.subarray(32,56).toString('hex'));
     if(!key||!record.subarray(0,32).equals(digest)||!verify(null,Buffer.concat([Buffer.from('atto-tx-prepare-receipt-v1\0'),record]),key,sig))return false;
     record.copy(ev,32+i*88);
   }
@@ -40,5 +43,13 @@ const foreign=load(scope(4),parts);
 assert(!admit(scope(4),parts,rs.map((r,i)=>({...r,record:Buffer.concat([foreign,parts[i]])}))));
 assert(!admit(scope(3),parts,[rs[0],rs[0],rs[2]]));
 assert(!admit(scope(3),parts,[rs[0],{...rs[1],sig:Buffer.alloc(63)},rs[2]]));
-const k=parts[1].subarray(0,24).toString('hex');keys.set(k,keys.get(parts[0].subarray(0,24).toString('hex')));assert(!admit(scope(3),parts,rs));keys.delete(k);assert(!admit(scope(3),parts,rs));
+const k=parts[1].subarray(0,24).toString('hex');
+const next=Buffer.from(parts[1]);next.writeBigUInt64BE(next.readBigUInt64BE(16)+1n,16);
+const newKey=next.subarray(0,24).toString('hex');
+const wrong=new Map(keys);wrong.delete(k);wrong.set(newKey,keys.get(k));assert(!admit(scope(3),parts,rs,wrong));
+const extra=new Map(keys);extra.set(newKey,keys.get(k));assert(!admit(scope(3),parts,rs,extra));
+assert(admit(scope(3),parts,rs,new Map([...keys].reverse())));
+const alias=new Map(keys);alias.set(k,keys.get(parts[0].subarray(0,24).toString('hex')));assert(!admit(scope(3),parts,rs,alias));
+const missing=new Map(keys);missing.delete(k);assert(!admit(scope(3),parts,rs,missing));
+console.log('WASM_EXACT_ENROLLMENT_PASS epoch=1 extra=1 alias=1 order=1 guest_atto=0');
 console.log('WASM_SIGNED_HOST_PASS goldens=3 subsets=8 bitflips=512 guest_atto=0');
