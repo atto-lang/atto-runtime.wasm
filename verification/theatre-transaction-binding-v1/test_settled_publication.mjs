@@ -29,3 +29,33 @@ for(const offset of [0,32,64]){
 }
 assert(admit(proof,signature));
 console.log('WASM_SETTLED_PUBLICATION_PASS golden=1 bitflips=2048 scope=3 imports=0 guest_atto=0 host_crypto=1');
+
+function reservationCertificateTest(message){
+  const scope='f5a5c89b9dc480de4742fc69e22dbebd441ffe8548da5c73d8cff2af2ce03a61',keys=[1,2,3,4,5].map(i=>createPublicKey(key(i)));
+  function certify(s,id,read,decision,proof){
+    if(!/^[0-9a-f]{64}$/.test(s)||!Number.isInteger(id)||id<0||id>1||!Number.isInteger(read)||read<1||read>3||!['commit','abort'].includes(decision)||proof.length<3||proof.length>5)return false;
+    const m=message(s,id,read,decision),seen=new Set();
+    for(const {i,sig} of proof){if(!Number.isInteger(i)||i<1||i>5||seen.has(i)||sig.length!==64||!verify(null,m,keys[i-1],sig))return false;seen.add(i)}
+    return true;
+  }
+  const votes=keys.map((_,j)=>({i:j+1,sig:sign(null,message(scope,0,3,'commit'),key(j+1))}));
+  assert.equal(votes[0].sig.toString('hex'),'3cd0f806079bfe410edfc9f80325e50bd2f34c29498022067edd017ac4bb73ce8c41620ad6d1ed899f23cd827d8edf1bf5dc7a7fa37669d33bdebc25342b2703');
+  for(let mask=0;mask<32;mask++){const proof=votes.filter((_,j)=>mask&(1<<j));assert.equal(certify(scope,0,3,'commit',proof),proof.length>=3)}
+  const good=votes.slice(0,3);
+  for(const args of [['0'.repeat(64),0,3,'commit'],[scope,1,3,'commit'],[scope,0,2,'commit'],[scope,0,3,'abort']])assert(!certify(...args,good));
+  assert(!certify(scope,0,3,'commit',[good[0],good[0],good[2]]));
+  for(let bit=0;bit<512;bit++){const sig=Buffer.from(good[1].sig);sig[bit>>3]^=1<<(bit&7);assert(!certify(scope,0,3,'commit',[good[0],{i:2,sig},good[2]]))}
+  const abort=good.map(({i})=>({i,sig:sign(null,message(scope,0,3,'abort'),key(i))}));
+  assert(certify(scope,0,3,'abort',abort));assert(!certify(scope,0,3,'commit',abort));assert(certify(scope,0,3,'commit',good));
+  console.log('RESERVATION_INSTANCE_CERTIFICATE_PASS subsets=32 bitflips=512 cross_scope=4 abort=1 guest_atto=0');
+}
+
+reservationCertificateTest((s,id,read,decision)=>{
+  Buffer.from(s).copy(input);const n=w.reservation_message(id,read,decision==='abort'?1:0);
+  const expected=Buffer.from('atto-reservation-reference-v2/'+s+'/'+id+'/'+read+'/'+decision);
+  assert.equal(n,expected.length);const actual=Buffer.from(output.subarray(0,n));assert.deepEqual(actual,expected);return actual;
+});
+Buffer.from('f5a5c89b9dc480de4742fc69e22dbebd441ffe8548da5c73d8cff2af2ce03a61').copy(input);
+assert.equal(w.reservation_message(2,3,0),0);assert.equal(w.reservation_message(0,0,0),0);
+assert.equal(w.reservation_message(0,4,0),0);assert.equal(w.reservation_message(0,3,2),0);
+input[0]=65;assert.equal(w.reservation_message(0,3,0),0);
