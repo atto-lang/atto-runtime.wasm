@@ -101,10 +101,18 @@ async function checks(make){
 const u=x=>BigInt.asUintN(64,x);
 async function instance(module,memory){
   const e=(await WebAssembly.instantiate(module,{env:{memory}})).exports,tokens=new WeakMap();
-  return {e,read(id){
-    if(!Number.isInteger(id)||id<0||id>=N||!e.read_snapshot(id))return null;
-    const s=Object.freeze({revision:u(e.read_revision(id)),table:Object.freeze(Array.from({length:8},(_,k)=>u(e.read_value(id,k))))});
-    tokens.set(s,s.revision);return s;
+  const api={e,read(id){return api.tryReadDetailed(id).snapshot??null;},tryReadDetailed(id){
+    if(!Number.isInteger(id)||id<0||id>=N)return {status:'invalid_slot'};
+    const token=u(e.read_begin(id));
+    if(!(token&1n)){
+      const status=token===0n?'invalid_slot':token===2n?'busy':token===4n?'exhausted':null;
+      if(!status)throw Error('unexpected reader admission status');
+      return {status};
+    }
+    try{
+      const s=Object.freeze({revision:u(e.read_revision(id)),table:Object.freeze(Array.from({length:8},(_,k)=>u(e.read_value(id,k))))});
+      tokens.set(s,s.revision);return {status:'read',snapshot:s};
+    }finally{if(!e.read_end(id,token))throw Error('output lease retirement failed');}
   },publish(s,t){
     if(!tokens.has(s))return 'foreign';const copy=copyTable(t);if(!copy)return 'invalid';
     return ['invalid','published','stale','exhausted','repair_pending','busy'][e.publish(tokens.get(s),copy[0],copy[1],copy[2],copy[3],copy[4],copy[5],copy[6],copy[7])];
@@ -114,6 +122,7 @@ async function instance(module,memory){
     // Clamp to the fixed slot count before the Wasm i32 ABI conversion.
     return ['idle','waiting','repaired','busy','pending'][e.step_budgeted(Math.min(maxSlots,N))];
   }};
+  return api;
 }
 async function fresh(module,r,t){
   const memory=new WebAssembly.Memory({initial:4,maximum:4,shared:true}),s=await instance(module,memory);
@@ -130,6 +139,27 @@ if(!isMainThread){
 }else{
   const module=await WebAssembly.compile(fs.readFileSync(process.argv[2]));
   await checks(async(r,t)=>(await fresh(module,r,t)).s);
+  const leaseFixture=await fresh(module,0n,empty()),owner=leaseFixture.s;
+  const peer=await instance(module,leaseFixture.memory);
+  for(const id of [-1,2,1.5,NaN,0n,'0'])assert.deepEqual(peer.tryReadDetailed(id),{status:'invalid_slot'});
+  assert.equal(u(owner.e.read_begin(2)),0n);
+  const base=owner.read(1),lease=u(owner.e.read_begin(0));
+  assert.equal(lease&1n,1n);
+  assert.deepEqual(peer.tryReadDetailed(0),{status:'busy'});assert.equal(peer.read(0),null);
+  assert.equal(owner.publish(base,initial()),'published');
+  assert.equal(peer.stepBudgeted(1),'waiting');
+  assert.equal(u(owner.e.read_revision(0)),0n);
+  assert.equal(u(owner.e.read_value(0,0)),0n);
+  assert.equal(owner.e.read_end(0,lease),1);
+  const later=u(peer.e.read_begin(0));assert.equal(later,lease+2n);
+  assert.equal(owner.e.read_end(0,lease),0);
+  assert.deepEqual(owner.tryReadDetailed(0),{status:'busy'});
+  assert.equal(peer.e.read_end(0,later),1);
+  assert.equal(peer.stepBudgeted(1),'pending');assert.equal(peer.stepBudgeted(1),'repaired');
+  assert.deepEqual(owner.tryReadDetailed(0),{status:'read',snapshot:{revision:1n,table:initial()}});
+  assert.equal(owner.e.read_end(0,0n),0);assert.equal(owner.e.read_end(0,MAX),0);
+  assert.equal(owner.e.read_snapshot(0),1);assert.equal(u(owner.e.read_revision(0)),1n);
+  console.log('WASM_OUTPUT_LEASE_PASS');
   const huge=(await fresh(module,0n,empty())).s;
   assert.equal(huge.publish(huge.read(0),initial()),'published');
   assert.equal(huge.stepBudgeted(2**32),'repaired'); // must not wrap to zero
