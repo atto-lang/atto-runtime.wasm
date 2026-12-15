@@ -227,6 +227,9 @@ test("browser-ready actor runtime loads as standalone ESM without node: imports"
   assert.doesNotMatch(ledger, /(?:from\s*|import\s*)["']node:/);
   // Both static dependencies must resolve without a filesystem/package resolver.
   // Explicit substitution intentionally fails if an unlisted dependency is added.
+  for (const specifier of ['"./actor-frame-bytes.mjs"', '"./multi-pool-reservation-ledger-v1.mjs"']) {
+    assert.equal(text.split(specifier).length, 2, specifier);
+  }
   const bundled = text
     .replace('"./actor-frame-bytes.mjs"', JSON.stringify(dataUrl(helper)))
     .replace('"./multi-pool-reservation-ledger-v1.mjs"', JSON.stringify(dataUrl(ledger)));
