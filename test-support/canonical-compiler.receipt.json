@@ -12,6 +12,6 @@
   "target": "wasm32-unknown-unknown",
   "compiler_abi": 2,
   "guest_abi": "atto.browser.guest.v2",
-  "compiler_sha256": "1acd37c8f460aba821bfe791d268f37c5fa47599d152b2108cdacb90554ead9b",
-  "compiler_bytes": 274237
+  "compiler_sha256": "ad589af4d3ca8fa50862e185dda6f1500632d47f223d6217eb405bbc64f9fed3",
+  "compiler_bytes": 299594
 }

@@ -30,7 +30,7 @@ function receipt() {
 export class BufferedStdioHost {
   #sink; #maxRecords; #maxBytes; #maxWaiters; #maxPendingBytes;
   #queue=[]; #waiting=[]; #active=null; #bytes=0; #pendingBytes=0;
-  #physicallyDrained=receipt();
+  #physicallyDrained=receipt(); #quiescent=receipt();
   #scheduled=false; #running=false; #sealed=false; #failure=null; #closed=receipt();
   constructor(sink, maxRecords=1024, maxBytes=4194304, maxWaiters=64, maxPendingBytes=1048576) {
     if (typeof sink !== 'function') throw new TypeError('trusted sink function required');
@@ -125,10 +125,14 @@ export class BufferedStdioHost {
     if(this.#sealed&&!this.#active&&!this.#queue.length) {
       this.#closed.resolve(this.#failure??OK);
       this.#physicallyDrained.resolve(this.#failure??OK);
+      this.#quiescent.resolve(OK); // physical retirement only; not delivery success
     }
   }
   // Terminal receipt and actual sink quiescence are different witnesses.
   get physicallyDrained() { return this.#physicallyDrained.promise; }
+  // Cross-backend physical-only witness. Keep the legacy outcome-bearing
+  // physicallyDrained receipt unchanged for existing callers.
+  get quiescence() { return this.#quiescent.promise; }
   seal() {
     if(!this.#sealed) {
       this.#sealed=true;
