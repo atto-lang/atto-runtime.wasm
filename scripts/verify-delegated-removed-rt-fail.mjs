@@ -39,7 +39,7 @@ function diagnostic(){
  assert.ok(end>ptr&&end<mem.length&&mem[end]===0);
  return decoder.decode(mem.subarray(ptr,end));
 }
-const runner=fileURLToPath(new URL('./run-bounded-exception-bang-guest.mjs',import.meta.url));
+const runner=fileURLToPath(new URL('./run-bounded-pure-scalar-guest.mjs',import.meta.url));
 let rejects=0,guests=0;
 const fixturesById=new Map(manifest.cases.map(x=>[x.id,x]));
 const order=['plain','comment-control','tab','newline','block-trivia','line-comment-control','line-trivia','unreachable'];
