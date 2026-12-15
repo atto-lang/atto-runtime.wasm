@@ -18,9 +18,14 @@ function admit(p,s){if(p.length!==192||s.length!==64)return false;return ids.eve
 assert(admit(proof,signature));
 for(let bit=0;bit<512;bit++){
   const s=Buffer.from(signature);s[bit>>3]^=1<<(bit&7);assert(!admit(proof,s));
-  const p=Buffer.from(proof);p[64+(bit>>3)]^=1<<(bit&7);assert(!admit(p,sign(null,publication(p),key(9))));
+  for(let part=0;part<3;part++){
+    const p=Buffer.from(proof);p[part*64+(bit>>3)]^=1<<(bit&7);assert(!admit(p,sign(null,publication(p),key(9))));
+  }
 }
 assert(!admit(proof,sign(null,publication(proof),key(1))));assert(!admit(proof.subarray(0,128),signature));
 const duplicate=Buffer.from(proof);proof.copy(duplicate,64,0,64);assert(!admit(duplicate,sign(null,publication(duplicate),key(9))));
-input[64]^=1;assert(!admit(proof,signature));
-console.log('WASM_SETTLED_PUBLICATION_PASS golden=1 bitflips=1024 imports=0 guest_atto=0 host_crypto=1');
+for(const offset of [0,32,64]){
+  input[offset]^=1;assert(!admit(proof,sign(null,publication(proof),key(9))));input[offset]^=1;
+}
+assert(admit(proof,signature));
+console.log('WASM_SETTLED_PUBLICATION_PASS golden=1 bitflips=2048 scope=3 imports=0 guest_atto=0 host_crypto=1');
