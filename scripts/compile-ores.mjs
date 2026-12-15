@@ -226,12 +226,21 @@ export function rejectUnsupportedTupleV2Source(sourceBytes){
  * source-level attributes before invoking a pinned LLVM compiler or staging
  * publication. The shared lexer excludes quoted literals and nested comments.
  */
+function annotationSigil(tokens,i){
+ const t=tokens[i], next=tokens[i+1], third=tokens[i+2];
+ if(t.text==="@") return "@"+(next?.id?next.text:"<missing>");
+ if(t.text!=="#"||next?.offset!==t.offset+1)return null;
+ if(next.text==="[")return "#[";
+ if(next.text==="!"&&third?.text==="["&&third.offset===t.offset+2)return "#![";
+ return null;
+}
 export function rejectUnsupportedAnnotationsSource(sourceBytes){
  const tokens=tupleV2Tokens(sourceBytes);
  for(let i=0;i<tokens.length;i++){
-  if(tokens[i].text==="@"){
-   const name=tokens[i+1]?.id ? tokens[i+1].text : "<missing>";
-   throw Error("wasm annotation @"+name+" requires checked target and guest-AOT lowering at byte "+tokens[i].offset);
+  const sigil=annotationSigil(tokens,i);
+  if(sigil!==null){
+   const offset=sourceByteOffset(rejectBidirectionalSourceControls(sourceBytes),tokens[i].offset);
+   throw Error("wasm annotation "+sigil+" requires checked target and guest-AOT lowering at byte "+offset);
   }
  }
 }
