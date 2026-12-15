@@ -12,7 +12,7 @@ const id=i=>Buffer.alloc(16,i);
 const parts=[1,2,3].map(i=>{let b=Buffer.alloc(56);id(i).copy(b);b.writeBigUInt64BE(i===1?1n:i===2?9007199254740993n:18446744073709551615n,16);b.fill(i+10,24);return b});
 const scope=x=>Buffer.concat([id(1),id(2),id(x)]);
 const sha=b=>createHash('sha256').update(b).digest();
-function load(s,ps){input.fill(0);s.copy(input);ps.forEach((p,i)=>p.copy(input,48+i*56));let n=e.tx_plan(ps.length);return n?sha(out.subarray(0,n)):null}
+function load(s,ps){input.fill(0);out.fill(0);if(!Buffer.isBuffer(s)||s.length!==48||!Array.isArray(ps)||ps.length<1||ps.length>32||ps.some(p=>!Buffer.isBuffer(p)||p.length!==56))return null;s.copy(input);ps.forEach((p,i)=>p.copy(input,48+i*56));let n=e.tx_plan(ps.length);return n?sha(out.subarray(0,n)):null}
 const h=load(scope(3),parts);
 assert.equal(h.toString('hex'),'a9dc0d8a7463981817c6c1a8a82dd9c0f3640c02d3ab33fe6aa8c83f6534ecb2');
 const pubs=['8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c','8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394','ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1'];
@@ -21,10 +21,15 @@ const keys=new Map(parts.map((p,i)=>[p.subarray(0,24).toString('hex'),createPubl
 const rs=parts.map((p,i)=>({record:Buffer.concat([h,p]),sig:Buffer.from(sigs[i],'hex')}));
 function admit(s,ps,receipts,enrollment=keys){
   // Bounded immutable snapshots; no callback or await between verification and gate.
-  if(ps.length<1||ps.length>32||receipts.length!==ps.length)return false;
+  input.fill(0);ev.fill(0);out.fill(0);
+  if(!Buffer.isBuffer(s)||s.length!==48||!Array.isArray(ps)||ps.length<1||ps.length>32||
+     !Array.isArray(receipts)||receipts.length!==ps.length||!(enrollment instanceof Map)||
+     ps.some(b=>!Buffer.isBuffer(b)||b.length!==56)||
+     receipts.some(x=>!x||!Buffer.isBuffer(x.record)||x.record.length!==88||!Buffer.isBuffer(x.sig)||x.sig.length!==64))return false;
   const p=ps.map(b=>Buffer.from(b)),r=receipts.map(x=>({record:Buffer.from(x.record),sig:Buffer.from(x.sig)}));
   if(p.some(b=>b.length!==56)||r.some(x=>x.record.length!==88||x.sig.length!==64))return false;
   if(enrollment.size!==p.length||p.some(b=>!enrollment.has(b.subarray(0,24).toString('hex'))))return false;
+  if([...enrollment.values()].some(k=>!k||k.type!=='public'||k.asymmetricKeyType!=='ed25519'))return false;
   const encoded=new Set([...enrollment.values()].map(k=>k.export({type:'spki',format:'der'}).toString('hex')));
   if(encoded.size!==enrollment.size)return false;
   const digest=load(Buffer.from(s),p);if(!digest)return false;
@@ -53,3 +58,21 @@ const alias=new Map(keys);alias.set(k,keys.get(parts[0].subarray(0,24).toString(
 const missing=new Map(keys);missing.delete(k);assert(!admit(scope(3),parts,rs,missing));
 console.log('WASM_EXACT_ENROLLMENT_PASS epoch=1 extra=1 alias=1 order=1 guest_atto=0');
 console.log('WASM_SIGNED_HOST_PASS goldens=3 subsets=8 bitflips=512 guest_atto=0');
+
+const malformed=[
+  [scope(3).subarray(0,47),parts,rs],
+  [Buffer.concat([scope(3),parts[0]]),parts,rs],
+  [Buffer.alloc(1<<20),parts,rs],
+  [null,parts,rs],[scope(3),null,rs],[scope(3),parts,null],
+  [scope(3),[parts[0],Buffer.alloc(1<<20),parts[2]],rs],
+  [scope(3),parts,[rs[0],null,rs[2]]],
+  [scope(3),parts,[rs[0],{...rs[1],record:Buffer.alloc(1<<20)},rs[2]]],
+  [scope(3),parts,[rs[0],{...rs[1],sig:Buffer.alloc(1<<20)},rs[2]]],
+  [scope(3),parts,rs,null],
+];
+for(const args of malformed){
+  assert(admit(scope(3),parts,rs));assert.equal(admit(...args),false);
+  assert.deepEqual(input,Buffer.alloc(input.length));assert.deepEqual(ev,Buffer.alloc(ev.length));assert.deepEqual(out,Buffer.alloc(out.length));
+}
+assert(admit(scope(3),parts,rs));
+console.log('WASM_SIGNED_SCOPE_WIDTH_PASS malformed=11 guest_atto=0');
