@@ -68,3 +68,32 @@ test("Wasm preflight executes canonical five-backend annotation corpus", () => {
  }
  assert.ok(count >= 12, "incomplete parity corpus");
 });
+
+test("Wasm preflight denies contiguous outer and inner bracket attributes", () => {
+ for (const prefix of ["#[cfg(test)]","#![deny(unsafe)]","#[derive(Debug, Clone)]","#[cfg_attr(debug, derive(Debug))]","#[", "#!["]) {
+  assert.throws(() => rejectUnsupportedAnnotationsSource(bytes(prefix+"\npub fnc main():int{return 42;}")), /wasm annotation .* guest-AOT lowering/);
+ }
+});
+
+test("bracket attribute decoys and ordinary symbols remain inert to this gate", () => {
+ for (const source of ["// #[cfg(test)]\n#ready", "/* #![no_std] /* #[derive(Debug)] */ */ #ready", '"#[cfg(test)]"', "`#![no_std]`", "#ready", "# [", "#! [", "#/* gap */["]) {
+  assert.doesNotThrow(() => rejectUnsupportedAnnotationsSource(bytes(source)),source);
+ }
+ // Noncontiguous sigils are not recognized here; the real compiler still
+ // owns full syntax rejection. No new source syntax is admitted by this test.
+});
+
+test("active bracket attributes in template expressions cannot hide from preflight", () => {
+ for (const prefix of ["#[cfg(test)]","#![deny(unsafe)]"]) {
+  const source="`inert "+prefix+" ${"+prefix+"}`";
+  assert.throws(() => rejectUnsupportedAnnotationsSource(bytes(source)), /wasm annotation .* guest-AOT lowering/);
+ }
+});
+
+test("annotation diagnostic uses UTF-8 byte offset, not UTF-16 index", () => {
+ for (const prefix of ["@derive(Debug)","#[derive(Debug)]","#![deny(unsafe)]"]) {
+  const leading="// é 🚀\n";
+  assert.throws(() => rejectUnsupportedAnnotationsSource(bytes(leading+prefix)),
+   new RegExp("at byte "+Buffer.byteLength(leading)+"$"));
+ }
+});
