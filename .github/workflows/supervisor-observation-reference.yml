@@ -17,6 +17,6 @@ jobs:
       - run: |
           cd verification/supervisor-observation
           for opt in 0 2; do
-            clang --target=wasm32 -nostdlib -Wall -Wextra -Werror -Wl,--no-entry -Wl,--export=admit -O$opt ref.c -o /tmp/observation.wasm
+            clang --target=wasm32 -nostdlib -Wall -Wextra -Werror -Wl,--no-entry -Wl,--export=admit -O$opt reference.c -o /tmp/observation.wasm
             node verify.mjs /tmp/observation.wasm
           done

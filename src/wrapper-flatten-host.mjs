@@ -22,39 +22,35 @@ export function flattenOption(value) {
 }
 // Javascript Promise resolution intrinsically assimilates nested promises;
 // this observer adds revocation, but never cancels a shared producer.
+// Pending producer reactions retain only this small state, not the observer's
+// AbortSignal, rejection reason or Promise resolver after retirement.
+function finishObserver(state, ok, value) {
+  if (state.settled) return;
+  state.settled = true;
+  const {signal,onAbort,resolve,reject}=state;
+  state.signal=state.onAbort=state.resolve=state.reject=null;
+  signal?.removeEventListener('abort',onAbort);
+  (ok?resolve:reject)(value);
+}
+function observeProducer(source,state) {
+  source.then(value=>finishObserver(state,true,value),
+              error=>finishObserver(state,false,error));
+}
 export function flattenFuture(source, {signal} = {}) {
   if (!(source instanceof Promise)) throw new TypeError('Promise required');
   if (signal !== undefined && !(signal instanceof AbortSignal)) {
     throw new TypeError('AbortSignal required');
   }
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const onAbort = () => {
-      // An event notification alone is not cancellation authority: callers
-      // can dispatch synthetic abort events without aborting the signal.
-      if (settled || !signal.aborted) return;
-      settled = true;
-      signal?.removeEventListener('abort', onAbort);
-      reject(signal.reason);
+  return new Promise((resolve,reject)=>{
+    const state={settled:false,signal,onAbort:null,resolve,reject};
+    state.onAbort=()=>{
+      if(state.settled||!state.signal.aborted)return;
+      finishObserver(state,false,state.signal.reason);
     };
-    // Cancellation revokes only this observer. Always observe producer failure,
-    // even when cancellation preceded registration, to avoid an unhandled
-    // rejection from abandoned work. Keep the original producer unchanged.
-    if (signal?.aborted) onAbort();
-    // Remove explicitly on settlement: once:true would let a synthetic event
-    // consume the listener before a later genuine cancellation.
-    else signal?.addEventListener('abort', onAbort);
-    source.then(value => {
-      if (settled) return;
-      settled = true;
-      signal?.removeEventListener('abort', onAbort);
-      resolve(value);
-    }, error => {
-      if (settled) return;
-      settled = true;
-      signal?.removeEventListener('abort', onAbort);
-      reject(error);
-    });
+    if(signal?.aborted)state.onAbort();
+    else signal?.addEventListener('abort',state.onAbort);
+    // Even an already cancelled observer must drain later producer failure.
+    try { observeProducer(source,state); }
+    catch(error){ finishObserver(state,false,error); }
   });
 }
-

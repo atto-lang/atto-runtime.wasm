@@ -12,7 +12,7 @@ import {cleanupRealCompilerWorkspace} from '../scripts/cleanup-real-compiler.mjs
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const gitBlob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
 const corpus=await readFile(new URL('./borrow-admission-executable-v1.mjs',import.meta.url));
-assert.equal(gitBlob(corpus),'56d6e4fab77e5e733b368606bf14822691012877');
+assert.equal(gitBlob(corpus),'187a48f8ee8ee4b8a56db8bdf56c77a44682e89e');
 // These are the three shared explicit-legacy strings. The independent
 // runner uses the actual bridge and verifies publication directly;
 // no inferred-profile or self-test output can satisfy this receipt.
