@@ -4,6 +4,7 @@ on:
     paths:
       - 'runtime/ontology_ground4_v1.c'
       - 'scripts/verify-ontology-ground4-v1-wasm.mjs'
+      - 'scripts/verify-ontology-ground4-graphs-v1-wasm.mjs'
       - '.github/workflows/ontology-ground4-wasm-v1.yml'
   push:
     branches: [main]
@@ -26,3 +27,8 @@ jobs:
           clang --version
           node --version
           node scripts/verify-ontology-ground4-v1-wasm.mjs
+      - name: Exhaustive four-node graphs and all productive proof orders
+        run: |
+          set -euo pipefail
+          test "$(git hash-object scripts/verify-ontology-ground4-graphs-v1-wasm.mjs)" = ec09dc7970542a021dcff54c88c82e7b676f87cc
+          node scripts/verify-ontology-ground4-graphs-v1-wasm.mjs
