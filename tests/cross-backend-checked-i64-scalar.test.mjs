@@ -132,15 +132,17 @@ for(const [name,expression] of [
   });
 }
 
-test("int / int is not admitted as an i64 result",async t=>{
-  if(unavailable(t))return;
-  await requirePinnedCompilerInParityMode();
-  const dir=await mkdtemp(join(tmpdir(),"oreslang-wasm-parity-"));
-  t.after(()=>rm(dir,{recursive:true,force:true}));
-  const source=join(dir,"main.ores"), output=join(dir,"main.wasm");
-  await writeFile(source,header+"pub fnc main(): int { return 7 / 2; }\n");
-  await assert.rejects(()=>compileOresToWasm({compiler:resolve(compiler),source,output}));
-});
+// Merged numeric semantics v1: signed int/int truncates toward zero.
+// Exercise actual guests rather than accepting obsolete frontend denial.
+for(const [expression,expected] of [
+  ["7 / 2",3n],["-7 / 2",-3n],["7 / -2",-3n],["-7 / -2",3n],
+  ["1 / 2",0n],["-1 / 2",0n],["(-9223372036854775808) / 2",-4611686018427387904n]
+]){
+  test("signed integer quotient wasm32 guest: "+expression,async t=>{
+    const main=await compileMain(t,expression);
+    if(main)assert.equal(main(),expected);
+  });
+}
 
 // Explicit boundary probes, including checked runtime failure and strict compiler rejection.
 // All skip when LLVM compiler is absent; a skipped test is never evidence of parity.
