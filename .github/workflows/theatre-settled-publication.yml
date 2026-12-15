@@ -21,6 +21,6 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           cd verification/theatre-transaction-binding-v1
           for opt in 0 3; do
-            clang --target=wasm32 -std=c17 -Wall -Wextra -Werror -O"$opt" -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--export=settled_input -Wl,--export=settled_output -Wl,--export=settlement -Wl,--export=publication -Wl,--export-memory settled_publication.c -o "$RUNNER_TEMP/settled.wasm"
+            clang --target=wasm32 -std=c17 -Wall -Wextra -Werror -O"$opt" -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--export=settled_input -Wl,--export=settled_output -Wl,--export=settlement -Wl,--export=publication -Wl,--export=reservation_message -Wl,--export-memory settled_publication.c -o "$RUNNER_TEMP/settled.wasm"
             node test_settled_publication.mjs "$RUNNER_TEMP/settled.wasm"
           done
