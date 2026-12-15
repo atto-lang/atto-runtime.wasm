@@ -3,10 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {compileOresToWasm} from '../scripts/compile-ores.mjs';
+import {cleanupRealCompilerWorkspace} from '../scripts/cleanup-real-compiler.mjs';
 import {readAtomicRelease} from '../scripts/atomic-release.mjs';
 import {runIsolatedCoreGuest} from '../src/isolated-runner.mjs';
 const dir=new URL('./fixtures/time-index-scalar-subset-v1/',import.meta.url);
@@ -41,5 +42,5 @@ test('required real LLVM-to-Wasm scalar temporal subset', {skip:process.env.ATTO
   const result=await runIsolatedCoreGuest(release.wasm,{expectedSha256:receipt.wasmSha256,timeoutMs:5000});
   assert.equal(result.value,42n);assert.equal(result.admission.imports,0);assert.equal(result.admission.hostCapabilities,0);
   console.log('ATTO_TEMPORAL_WASM_SCALAR_SUBSET_PASS cases=13; full ADT fixture NOT_EXECUTED');
- } finally {await rm(work,{recursive:true,force:true})}
+ } finally {await cleanupRealCompilerWorkspace(work)}
 });
