@@ -1,0 +1,28 @@
+name: Finite ontology ground4 actual Wasm primitive
+on:
+  pull_request:
+    paths:
+      - 'runtime/ontology_ground4_v1.c'
+      - 'scripts/verify-ontology-ground4-v1-wasm.mjs'
+      - '.github/workflows/ontology-ground4-wasm-v1.yml'
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  wasm-primitive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute real freestanding Wasm primitive (not Atto guest)
+        run: |
+          set -euo pipefail
+          test "$(git hash-object runtime/ontology_ground4_v1.c)" = 923d7076141f5936356f1d605ebe934bb3b67910
+          test "$(git hash-object scripts/verify-ontology-ground4-v1-wasm.mjs)" = 262eae93879ab3a8e3d2a11485f389e3772b08fd
+          clang --version
+          node --version
+          node scripts/verify-ontology-ground4-v1-wasm.mjs
