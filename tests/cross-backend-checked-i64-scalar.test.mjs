@@ -240,19 +240,22 @@ async function compileTupleGuest(t,sourceText,expectedDiagnostic){
   await writeFile(source,sourceText);
   const options={compiler:resolve(compiler),compilerSha256:pin,source,output};
   if(expectedDiagnostic){
+    let artifact;
     await assert.rejects(()=>compileOresToWasm(options),error=>{
       assert.match(error.message,/^command failed \([^)]*compiler-exact\):/,"rejection must come from native compiler");
       assert.ok([1,2].includes(error.status) && error.signal===null && !error.code,
         "compiler must reject normally, not fail to launch or crash");
       assert.equal(error.stdout,"","rejected source must not emit partial IR");
       assert.ok(error.stderr?.includes(expectedDiagnostic),"native diagnostic absent");
+      artifact=createHash("sha256").update(error.stderr,"utf8").digest("hex");
       assert.ok(String(error.message).includes(expectedDiagnostic),
         "wrong rejection reason: "+error.message);
       return true;
     });
     await assert.rejects(()=>readFile(output),{code:"ENOENT"});
     assert.equal(await readFile(source,"utf8"),sourceText);
-    return null;
+    assert.match(artifact??"",/^[a-f0-9]{64}$/);
+    return {artifact};
   }
   await compileOresToWasm(options);
   assert.equal(await readFile(source,"utf8"),sourceText);
@@ -261,12 +264,12 @@ async function compileTupleGuest(t,sourceText,expectedDiagnostic){
   assert.deepEqual(WebAssembly.Module.imports(module),[]);
   const instance=await WebAssembly.instantiate(module,{});
   assert.equal(typeof instance.exports.main,"function");
-  return instance.exports.main;
+  return {main:instance.exports.main,artifact:createHash("sha256").update(bytes).digest("hex")};
 }
 for(const fixture of tupleCorpus.positive){
   test("canonical shared tuple wasm32 guest: "+fixture.id,async t=>{
-    const main=await compileTupleGuest(t,fixture.source);
-    if(main){assert.equal(main(),BigInt(fixture.expected));t.diagnostic("SHARED_TUPLE_PASS positive "+fixture.id+" "+sourceDigest(fixture.source));}
+    const result=await compileTupleGuest(t,fixture.source);
+    if(result){assert.equal(result.main(),BigInt(fixture.expected));t.diagnostic("SHARED_TUPLE_PASS positive "+fixture.id+" "+sourceDigest(fixture.source)+" "+result.artifact);}
   });
 }
 // Expected LLVM parser diagnostics are derived from current Parser.cpp,
@@ -283,14 +286,14 @@ const negativeDiagnostics=[
 ];
 for(const [i,fixture] of tupleCorpus.negative.entries()){
   test("canonical shared tuple wasm32 rejection: "+fixture.id,async t=>{
-    await compileTupleGuest(t,fixture.source,negativeDiagnostics[i]);
-    if(compiler)t.diagnostic("SHARED_TUPLE_PASS negative "+fixture.id+" "+sourceDigest(fixture.source));
+    const result=await compileTupleGuest(t,fixture.source,negativeDiagnostics[i]);
+    if(result)t.diagnostic("SHARED_TUPLE_PASS negative "+fixture.id+" "+sourceDigest(fixture.source)+" "+result.artifact);
   });
 }
 for(const fixture of tupleCorpus.overflow){
   test("canonical shared tuple wasm32 discarded overflow: "+fixture.id,async t=>{
-    const main=await compileTupleGuest(t,fixture.source);
-    if(main){assert.throws(()=>main(),WebAssembly.RuntimeError);t.diagnostic("SHARED_TUPLE_PASS overflow "+fixture.id+" "+sourceDigest(fixture.source));}
+    const result=await compileTupleGuest(t,fixture.source);
+    if(result){assert.throws(()=>result.main(),WebAssembly.RuntimeError);t.diagnostic("SHARED_TUPLE_PASS overflow "+fixture.id+" "+sourceDigest(fixture.source)+" "+result.artifact);}
   });
 }
 // Retain the two earlier capability regressions outside the canonical corpus.
