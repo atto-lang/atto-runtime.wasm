@@ -12,10 +12,10 @@ test('CFG transport preserves exact bytes, digest and scope without claiming typ
  assert.equal(r.cfgSha256,createHash('sha256').update(raw).digest('hex'));
  assert.equal(r.scope,'delegated-normal-flow-scalar-ssa');
  assert.equal(r.producer,'atto-source.llvm');
- assert.equal(r.executionBackend,'atto-source.wasm');
+ assert.equal(r.executionBackend,'atto-runtime.wasm');
 });
 test('CFG transport rejects framing, UTF-8, identity and budget mutations',()=>{
- const bad=[Buffer.alloc(0),raw.subarray(0,-1),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),raw]),Buffer.from([0xff,10]),Buffer.alloc(1048577,10),raw.toString(),encode(null),encode([]),encode({...cfg,functions:[]}),encode({...cfg,functions:Array(65).fill({})}),encode({...cfg,unit:'other'}),encode({...cfg,source_sha256:'b'.repeat(64)}),encode({...cfg,scope:'full'}),encode({...cfg,producer:'atto-source.wasm'}),encode({...cfg,schema:'other'}),Buffer.concat([raw,raw])];
+ const bad=[Buffer.alloc(0),raw.subarray(0,-1),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),raw]),Buffer.from([0xff,10]),Buffer.alloc(1048577,10),raw.toString(),encode(null),encode([]),encode({...cfg,functions:[]}),encode({...cfg,functions:Array(65).fill({})}),encode({...cfg,unit:'other'}),encode({...cfg,source_sha256:'b'.repeat(64)}),encode({...cfg,scope:'full'}),encode({...cfg,producer:'atto-runtime.wasm'}),encode({...cfg,schema:'other'}),Buffer.concat([raw,raw])];
  for(const value of bad)assert.throws(()=>validateDelegatedIndexCfg(value,unit,digest));
  for(const value of [[digest],new String(digest),null,undefined,42,digest.toUpperCase()])assert.throws(()=>validateDelegatedIndexCfg(raw,unit,value));
  for(const value of ['a/../b','a//b','a\\b','a\u0000b','\ud800'])assert.throws(()=>validateDelegatedIndexCfg(raw,value,digest));

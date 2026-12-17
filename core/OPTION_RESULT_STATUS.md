@@ -1,4 +1,4 @@
-# atto-lang/atto-source.wasm — native Atto core Option/Result source candidate
+# atto-lang/atto-runtime.wasm — native Atto core Option/Result source candidate
 
 These `.atto` modules are intentionally owned by this compiler and may
 diverge in implementation from Java, Rust and other backends. Public semantics,

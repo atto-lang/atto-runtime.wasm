@@ -1,6 +1,6 @@
 > **AI agent instructions (organization-wide):** Before working on code, issues, or pull requests, read and follow the [organization `AGENTS.md`](https://github.com/atto-lang/.github/blob/main/AGENTS.md), including its **merge-first stealth-development policy**. Honor any repository-local `AGENTS.md`, explicit holds, and GitHub-enforced rules.
 
-# atto-source.wasm
+# atto-runtime.wasm
 
 AttoLang (formerly Oreslang / ores-lang) uses `atto` as the canonical developer CLI and `attoc` as the compiler CLI where implemented. This repository is an execution host, not a separate source compiler; use the verified compiler from [atto-source.rs](https://github.com/atto-lang/atto-source.rs). Preserve host-specific commands and historical compatibility identifiers until independently tested. Report compiler and runtime evidence separately, with exact source heads and explicit unsupported or not-executed states.
 
@@ -11,7 +11,7 @@ AttoLang uses **one shared Rust compiler for WebAssembly and multiple execution 
 | Repository | Responsibility |
 | --- | --- |
 | [atto-source.rs](https://github.com/atto-lang/atto-source.rs) | Rust-authored AttoLang compiler: parses and checks `.atto` source and emits WebAssembly among its supported targets. The compiler itself can run natively or as Wasm (including in a browser). |
-| [atto-source.wasm](https://github.com/atto-lang/atto-source.wasm) | JavaScript-hosted Wasm runtime: loads and executes compiled guests, provides worker/actor infrastructure and bridges to host-native APIs. Browser and Node.js integration exists in bounded profiles; Bun and Deno are intended host profiles, not claims of complete support. |
+| [atto-runtime.wasm](https://github.com/atto-lang/atto-runtime.wasm) | JavaScript-hosted Wasm runtime: loads and executes compiled guests, provides worker/actor infrastructure and bridges to host-native APIs. Browser and Node.js integration exists in bounded profiles; Bun and Deno are intended host profiles, not claims of complete support. |
 | [atto-source.wasmtime](https://github.com/atto-lang/atto-source.wasmtime) | Native Rust/Wasmtime execution host: runs compatible WebAssembly without a JavaScript engine, with an offline AOT precompiler and a separate compiler-free runner. Currently experimental, not production-enabled. |
 
 ```text
@@ -23,7 +23,7 @@ atto-source.rs (shared compiler)
     v
 WebAssembly (.wasm) + host ABI / binding requirements
     |
-    +--> atto-source.wasm
+    +--> atto-runtime.wasm
     |      Browser / Node.js / Bun / Deno host adapters
     |
     +--> atto-source.wasmtime
@@ -46,7 +46,7 @@ import browser from pkg 'browser';
 These packages should expose typed bindings to the **actual** host APIs (e.g. `Bun.serve`, `node:fs/promises`, `Deno.readFile`, browser DOM and Web APIs), not reimplement those environments in AttoLang. Package names are AttoLang namespaces, not necessarily literal JavaScript module specifiers. Bindings may use AttoLang snake_case names while forwarding to original host functions. Bun/Deno Node.js compatibility must be checked per API/version rather than assumed.
 
 - **Compiler:** generic foreign-import resolution, type/ownership/effect checking, host-profile and capability validation, and lowering to Wasm imports/binding metadata. Unsupported or unauthorized imports must fail closed.
-- **JavaScript host:** host-specific typed package declarations and adapters in atto-source.wasm (proposed `library/pkg/{browser,nodejs,bun,deno}` and `src/hosts/{browser,nodejs,bun,deno}`), native API dispatch, JS/Wasm value conversion, promises/suspension, exceptions, callbacks and foreign handle lifetimes. No separate browser/Node.js/Bun/Deno compiler repos are needed.
+- **JavaScript host:** host-specific typed package declarations and adapters in atto-runtime.wasm (proposed `library/pkg/{browser,nodejs,bun,deno}` and `src/hosts/{browser,nodejs,bun,deno}`), native API dispatch, JS/Wasm value conversion, promises/suspension, exceptions, callbacks and foreign handle lifetimes. No separate browser/Node.js/Bun/Deno compiler repos are needed.
 - **Native host:** atto-source.wasmtime implements compatible native/WASI host capabilities where supported; it does not supply JavaScript globals or JS package imports by default.
 - **Portable code:** prefer portable AttoLang standard-library APIs where available. Explicit host-specific imports should be checked against the chosen host; reject incompatible combinations rather than silently emulate them.
 - **Shared contracts:** coordinate the normative foreign-import, ownership and capability semantics with [atto-spec](https://github.com/atto-lang/atto-spec), target profiles with [atto-target-profiles](https://github.com/atto-lang/atto-target-profiles), and exact guest tests with [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance) and [atto-compilers-parity-testing](https://github.com/atto-lang/atto-compilers-parity-testing). Coordinate reusable host declarations with the direct JavaScript code-generation backend [atto-source.js](https://github.com/atto-lang/atto-source.js).
@@ -121,7 +121,7 @@ This README describes the repository's intended responsibilities. Feature suppor
 
 ## Canonical AttoLang name and repository migration
 
-This is the canonical home of the AttoLang WebAssembly integration and host runtime. The Git history includes the repository's earlier development; future contributions and links use [atto-source.wasm](https://github.com/atto-lang/atto-source.wasm) and canonical `.atto` source. Update Git remotes to `https://github.com/atto-lang/atto-source.wasm.git`.
+This is the canonical home of the AttoLang WebAssembly integration and host runtime. The Git history includes the repository's earlier development; future contributions and links use [atto-runtime.wasm](https://github.com/atto-lang/atto-runtime.wasm) and canonical `.atto` source. Update Git remotes to `https://github.com/atto-lang/atto-runtime.wasm.git`.
 
 **Normative grammar and semantics:** [atto-spec](https://github.com/atto-lang/atto-spec), including the ownership, lifetime, effects, value-equality, bitwise/stream and module-constant contracts. Historical compiler examples do not supersede the current specification. A specification target is not a claim that this backend implements it.
 
@@ -184,7 +184,7 @@ Changes asserting compiler/runtime support must identify the exact source head, 
 
 ## Callable ABI v1 verification boundary (draft)
 
-The proposed owned-callable ABI is tracked in [atto-spec](https://github.com/atto-lang/atto-spec/blob/spec/owned-callable-abi-v1-20261115/language/callable-owned-closure-abi-v1.md) and [issue #12](https://github.com/atto-lang/atto-source.wasm/issues/12). This repository **does not yet contain an independent AttoLang Wasm compiler** and does not emit Atto closure environments or safe callable handles.
+The proposed owned-callable ABI is tracked in [atto-spec](https://github.com/atto-lang/atto-spec/blob/spec/owned-callable-abi-v1-20261115/language/callable-owned-closure-abi-v1.md) and [issue #12](https://github.com/atto-lang/atto-runtime.wasm/issues/12). This repository **does not yet contain an independent AttoLang Wasm compiler** and does not emit Atto closure environments or safe callable handles.
 
 The executable regression test can be run with npm test (Node 22). It builds a small native Wasm module using exact binary sections and executes actual WebAssembly **call_indirect**: a matching signature returns 42; an incompatible function type and an out-of-range table index trap. This is a Wasm-engine primitive check, **not** proof that the Rust compiler can compile an escaping Atto lambda, nor a proof of stale-handle validation or browser parity.
 
@@ -204,7 +204,7 @@ The canonical compiler emits `atto.browser.guest.v2`: bounded print imports, act
 
 ## Repository identity and compatibility
 
-**Current home:** [`atto-lang/atto-source.wasm`](https://github.com/atto-lang/atto-source.wasm). AttoLang was formerly known as Oreslang. Legacy `oreslang-*` commands, package names and `.ores` fixtures are historical compatibility surfaces; migrate each only with corresponding executed tests. The archived legacy repository is not the current development target.
+**Current home:** [`atto-lang/atto-runtime.wasm`](https://github.com/atto-lang/atto-runtime.wasm). AttoLang was formerly known as Oreslang. Legacy `oreslang-*` commands, package names and `.ores` fixtures are historical compatibility surfaces; migrate each only with corresponding executed tests. The archived legacy repository is not the current development target.
 
 Language implementation and conformance belong to `atto-lang`; independently governed hosted products belong to [`atto-co`](https://github.com/atto-co). Similar repository names do not establish shared Git identity, source provenance or test status. Any future ownership or naming changes must preserve access controls, immutable provenance, compatibility and protected release gates; private source must not be copied as a shortcut.
 

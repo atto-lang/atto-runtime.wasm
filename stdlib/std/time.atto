@@ -1,4 +1,4 @@
-// Backend-owned Atto implementation: atto-source.wasm
+// Backend-owned Atto implementation: atto-runtime.wasm
 // Native Atto std/time: checked duration values and deterministic timer policy.
 // Host clock access, actual scheduler wakeups and cancellation are NOT emulated.
 // A caller-supplied clock_id is comparison metadata, not a security capability.

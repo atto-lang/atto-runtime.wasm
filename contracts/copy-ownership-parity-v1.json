@@ -24,7 +24,7 @@
       "execution": "compiler emitted guest and execution"
     },
     {
-      "repo": "atto-lang/atto-source.wasm",
+      "repo": "atto-lang/atto-runtime.wasm",
       "status": "NOT_EXECUTED",
       "execution": "compiler emitted guest and execution"
     },

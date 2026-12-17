@@ -1,6 +1,6 @@
 {
   "schema": "atto.incremental-compiler-consumer.v1",
-  "repository": "atto-lang/atto-source.wasm",
+  "repository": "atto-lang/atto-runtime.wasm",
   "compiler_owner": "atto-lang/atto-source.rs",
   "status": "EXPERIMENTAL_CONSUMER_TEST",
   "implementation_complete": false,

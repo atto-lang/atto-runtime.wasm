@@ -24,7 +24,7 @@ test('actual pinned LLVM transport preserves shared source rejection and channel
     const before=(await readdir(root)).sort();
     const r=await check({compiler,source,compilerSha256});
     assert.equal(r.exitCode,status);
-    assert.equal(r.producer,'atto-source.llvm');assert.equal(r.executionBackend,'atto-source.wasm');
+    assert.equal(r.producer,'atto-source.llvm');assert.equal(r.executionBackend,'atto-runtime.wasm');
     assert.equal(r.qualified,false);assert.equal(r.sourceSha256,digest(bytes));assert.equal(r.compilerSha256,compilerSha256);
     if(status===0)assert.equal(r.stderrBytes.length,0);
     else {

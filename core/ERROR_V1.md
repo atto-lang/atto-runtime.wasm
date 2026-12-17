@@ -1,4 +1,4 @@
-# core/error source library candidate — atto-source.wasm
+# core/error source library candidate — atto-runtime.wasm
 
 Version: 1, 2026-11-22.
 

@@ -428,7 +428,7 @@ class PublicCIIdentityTests(unittest.TestCase):
 
     def test_public_event_cannot_use_legacy_private_verifier(self):
         with patch.dict(os.environ, {
-            "GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "atto-lang/atto-source.wasm",
+            "GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "atto-lang/atto-runtime.wasm",
             "GITHUB_REPOSITORY_ID": str(policy.PUBLIC_IDS["wasm"])}):
             with self.assertRaisesRegex(ValueError, "untrusted repository slug"):
                 policy.verify("wasm")
@@ -436,14 +436,14 @@ class PublicCIIdentityTests(unittest.TestCase):
     def test_spoofed_public_events_are_denied(self):
         for field in ("repository", "head", "base"):
             for key, value in (("id", True), ("id", 1), ("private", 0),
-                               ("private", True), ("full_name", "fork/atto-source.wasm")):
+                               ("private", True), ("full_name", "fork/atto-runtime.wasm")):
                 event = self.event("wasm")
                 repo = event[field] if field == "repository" else event["pull_request"][field]["repo"]
                 repo[key] = value
                 with self.subTest(field=field, key=key, value=value), self.assertRaises(ValueError):
                     self.run_event("wasm", event)
         for override in ({"GITHUB_ACTIONS": "false"}, {"GITHUB_REPOSITORY_ID": "1"},
-                         {"GITHUB_REPOSITORY": "fork/atto-source.wasm"},
+                         {"GITHUB_REPOSITORY": "fork/atto-runtime.wasm"},
                          {"GITHUB_EVENT_PATH": ""}):
             with self.assertRaises(ValueError):
                 self.run_event("wasm", self.event("wasm"), env_override=override)
