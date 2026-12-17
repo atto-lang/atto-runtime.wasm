@@ -396,7 +396,7 @@ class PublicCIIdentityTests(unittest.TestCase):
         self.event_file.write_text(json.dumps(event), encoding="utf-8")
         env = {
             "GITHUB_ACTIONS": "true",
-            "GITHUB_REPOSITORY": "atto-lang/atto-source." + backend,
+            "GITHUB_REPOSITORY": policy.public_repository_name(backend),
             "GITHUB_REPOSITORY_ID": str(policy.PUBLIC_IDS[backend]),
             "GITHUB_EVENT_NAME": kind,
             "GITHUB_REF": ref,
@@ -408,7 +408,7 @@ class PublicCIIdentityTests(unittest.TestCase):
 
     def event(self, backend):
         repo = {"id": policy.PUBLIC_IDS[backend],
-                "full_name": "atto-lang/atto-source." + backend, "private": False}
+                "full_name": policy.public_repository_name(backend), "private": False}
         return {"repository": dict(repo), "number": 42, "pull_request": {
             "number": 42, "base": {"repo": dict(repo), "ref": "main"},
             "head": {"repo": dict(repo)}}}

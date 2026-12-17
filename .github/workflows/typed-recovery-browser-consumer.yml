@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git hash-object src/canonical-browser-compiler.mjs)" = c8df0c87bc60c0da8dd5d52e65b50a4d2cfc6a35
+          test "$(git hash-object src/canonical-browser-compiler.mjs)" = 66e22eca04ba104aecc4c586f48eef0a5a12ca39
           test "$(git hash-object scripts/typed-recovery-browser-proof.mjs)" = 23703289fc4606057d1b2bd767fb89421a6ecd1e
           git init -q "$RUNNER_TEMP/rust"
           git -C "$RUNNER_TEMP/rust" -c credential.helper= fetch --depth=1 https://github.com/atto-lang/atto-source.rs.git 512c2e27fdb397ce1465270b6166dd3cd22a98ff
