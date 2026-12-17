@@ -1,4 +1,4 @@
-// Compiler-local source candidate for atto-source.wasm; no shared source dependency.
+// Compiler-local source candidate for atto-runtime.wasm; no shared source dependency.
 // Backend-owned alloc/string: validated, heap-backed UTF-8 bytes.
 // A String/UTF-8 conversion requires the separate, trusted runtime codec.
 // This module never treats character count as byte length or accepts malformed

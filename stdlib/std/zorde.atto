@@ -1,4 +1,4 @@
-// atto-source.wasm backend-owned .atto stage for std/zorde.
+// atto-runtime.wasm backend-owned .atto stage for std/zorde.
 // This source is NOT registered/compiled by this backend until a real
 // compiler import/link/guest execution test proves it works. Do not
 // count source presence or another backend's CI as target parity.

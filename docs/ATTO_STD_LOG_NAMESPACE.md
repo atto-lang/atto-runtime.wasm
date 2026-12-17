@@ -1,6 +1,6 @@
 # `std/log` namespace — backend-owned native Atto source (wasm)
 
-This implementation belongs to `atto-source.wasm`. It is independently maintained and may differ from other `atto-source.*` sources. No runtime module wrapper, canonical byte-identical library dependency, host-language logger, implicit console access or cross-actor mutable buffer is supplied.
+This implementation belongs to `atto-runtime.wasm`. It is independently maintained and may differ from other `atto-source.*` sources. No runtime module wrapper, canonical byte-identical library dependency, host-language logger, implicit console access or cross-actor mutable buffer is supplied.
 
 ## Implemented in `.atto`
 

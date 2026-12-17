@@ -1,4 +1,4 @@
-// Compiler-local Atto std.fs byte I/O policy. atto-source.wasm. Not a host permission grant.
+// Compiler-local Atto std.fs byte I/O policy. atto-runtime.wasm. Not a host permission grant.
 // All units are BYTES. This pure module performs no file I/O or path resolution.
 // The broker must enforce independent READ/WRITE authority, rooted descriptor
 // resolution, actor incarnation, cancellation, quotas and race-safe cleanup.

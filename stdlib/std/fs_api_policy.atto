@@ -1,4 +1,4 @@
-// Independent atto-source.wasm implementation. See atto-spec #117.
+// Independent atto-runtime.wasm implementation. See atto-spec #117.
 // Pure Atto std.fs API preflights (compiler-owned source, no host I/O).
 // Never treat a returned bool as capability or path authority.
 pub fnc fs_mode_has_access(bool read, bool write, bool append): bool {

@@ -1,6 +1,6 @@
 # AttoLang alloc/box, alloc/vec, alloc/string (backend-local source candidate)
 
-Backend: atto-source.wasm. Vec growth floor: 4 elements.\n\nThese .atto modules are implemented in this backend's own `stdlib/alloc/` tree.
+Backend: atto-runtime.wasm. Vec growth floor: 4 elements.\n\nThese .atto modules are implemented in this backend's own `stdlib/alloc/` tree.
 They are NOT a claim that imports, generic method receivers, heap allocation
 and deterministic cleanup all execute on the current compiler head.
 
