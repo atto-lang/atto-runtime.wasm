@@ -1,0 +1,26 @@
+name: Owned left-right Wasm facade (host only)
+on:
+  pull_request:
+    paths: ['experiments/versioned_left_right_probe.c', 'experiments/owned_left_right_probe.mjs', '.github/workflows/owned-left-right-wasm.yml']
+  push:
+    branches: [main]
+    paths: ['experiments/versioned_left_right_probe.c', 'experiments/owned_left_right_probe.mjs', '.github/workflows/owned-left-right-wasm.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          for opt in 0 2; do
+            clang --target=wasm32 -O"$opt" -Wall -Wextra -Werror -matomics -mbulk-memory -nostdlib -Wl,--no-entry,--import-memory,--shared-memory,--initial-memory=262144,--max-memory=262144,--export=__stack_pointer,--export=init,--export=read_snapshot,--export=read_revision,--export=read_value,--export=publish,--export=step experiments/versioned_left_right_probe.c -o "/tmp/probe-O$opt.wasm"
+            for i in 1 2 3; do timeout 30s node experiments/owned_left_right_probe.mjs "/tmp/probe-O$opt.wasm"; done
+          done
+          git log -1 --format='EXECUTED_HEAD_TREE %H %T'

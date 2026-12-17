@@ -1,0 +1,52 @@
+name: Functional tuple guest regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source and canonical fixture
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
+          test "$(git hash-object tests/fixtures/net-native-tuple-corpus-v1.json)" = d9c3aa4bdb6df10b0a97d384fc5a0d9e7ab09aec
+          echo "EXACT_TREE=$(git rev-parse HEAD^{tree})"
+      - name: Build pinned public LLVM compiler
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+          llvm="$RUNNER_TEMP/llvm"
+          git init "$llvm"
+          git -C "$llvm" -c credential.helper= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git a6711331c55daa9aa5d8fcd9f2d857f0b821bf5f
+          git -C "$llvm" checkout --detach FETCH_HEAD
+          test "$(git -C "$llvm" rev-parse HEAD)" = a6711331c55daa9aa5d8fcd9f2d857f0b821bf5f
+          test "$(git -C "$llvm" rev-parse HEAD^{tree})" = a1ba14c510fb3aecfaaa16ae7876e10f5ebe8977
+          git -C "$llvm" diff --exit-code
+          test -z "$(git -C "$llvm" ls-files --others --exclude-standard)"
+          sudo apt-get update -qq
+          sudo apt-get install -y llvm-dev clang cmake build-essential lld
+          cmake -S "$llvm" -B "$llvm/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build "$llvm/build" --target oreslang-llvmc --parallel 2
+      - name: Execute strict Wasm suite with artifact receipts
+        run: |
+          set -euo pipefail
+          export ORESLANG_LLVM_COMPILER="$RUNNER_TEMP/llvm/build/oreslang-llvmc"
+          export ORESLANG_LLVM_COMPILER_SHA256="$(sha256sum "$ORESLANG_LLVM_COMPILER" | cut -d' ' -f1)"
+          export ORESLANG_SCALAR_PARITY_REQUIRED=1
+          export CLANG="$(command -v clang)"
+          echo "SHARED_TUPLE_COMPILER_SHA256 $ORESLANG_LLVM_COMPILER_SHA256"
+          node --test tests/cross-backend-checked-i64-scalar.test.mjs | tee "$RUNNER_TEMP/tuple-wasm.txt"
+          test "$(grep -Ec '^# SHARED_TUPLE_PASS (positive|negative|overflow) [a-z0-9-]+ [0-9a-f]{64} [0-9a-f]{64}$' "$RUNNER_TEMP/tuple-wasm.txt")" -eq 23
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/tuple-wasm.txt"
