@@ -1,3 +1,6 @@
+# Private CI export authorization policy.
+# Protect all workflow changes from unreviewed same-name GitHub Actions check spoofing.
+# Keep the directory wildcard directly before the final exact policy rules.
 
 # Wasm guest, AOT host, publication, and conformance trust boundaries.
 /src/ @ORESoftware
@@ -8,7 +11,11 @@
 /scripts/ @ORESoftware
 /package.json @ORESoftware
 
-# Private CI export authorization policy.
+# Integration metadata and pinned Rust toolchain are release inputs.
+/.oreslang/ @ORESoftware
+/rust-toolchain.toml @ORESoftware
+
+# Final, fail-closed private-CI ownership block (directory wildcard precedes exact paths).
 # This terminal block must remain last so no later rule can override security ownership.
 /.github/workflows/ @ORESoftware
 /.github/CODEOWNERS @ORESoftware
@@ -22,3 +29,5 @@
 /scripts/private_ci_authorization_oracle.py @ORESoftware
 /scripts/test_private_ci_authorization_oracle.py @ORESoftware
 /.github/workflows/private-ci-policy.yml @ORESoftware
+/verification/source-integrity/verify.sh @ORESoftware
+/verification/source-integrity/test.sh @ORESoftware

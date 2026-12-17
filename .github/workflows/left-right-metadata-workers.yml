@@ -1,0 +1,22 @@
+name: Worker left-right metadata batch (host only)
+on:
+  pull_request:
+    paths: ['experiments/left_right_metadata_probe.c', 'experiments/left_right_metadata_probe.mjs', '.github/workflows/left-right-metadata-workers.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          for opt in 0 2; do
+            clang --target=wasm32 -O"$opt" -Wall -Wextra -Werror -matomics -mbulk-memory -nostdlib -Wl,--no-entry,--import-memory,--shared-memory,--initial-memory=262144,--max-memory=262144,--export=__stack_pointer,--export=init,--export=read_snapshot,--export=read_begin,--export=read_end,--export=read_revision,--export=read_value,--export=publish,--export=step,--export=step_budgeted experiments/left_right_metadata_probe.c -o "/tmp/probe-O$opt.wasm"
+            timeout 30s node experiments/left_right_metadata_probe.mjs "/tmp/probe-O$opt.wasm"
+          done
