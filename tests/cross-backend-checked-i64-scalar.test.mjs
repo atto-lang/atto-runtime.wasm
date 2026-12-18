@@ -305,3 +305,12 @@ for(const [name,expression,diagnostic] of [
     await compileTupleGuest(t,"pub fnc main(): int { return "+expression+"; }\n",diagnostic);
   });
 }
+for(const [name,expression] of [
+  ["first","(9223372036854775807+1,8) |> |(_,b)| -> b"],
+  ["last","(5,9223372036854775807+1) |> |(a,_)| -> a"]
+]){
+  test("shared tuple wasm32 discarded overflow: "+name,async t=>{
+    const main=await compileTupleGuest(t,"pub fnc main(): int { return "+expression+"; }\n");
+    if(main)assert.throws(()=>main(),WebAssembly.RuntimeError);
+  });
+}

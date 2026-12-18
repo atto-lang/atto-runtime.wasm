@@ -12,6 +12,7 @@ const sourceEncoder=new NativeTextEncoder(), sourceEncode=NativeTextEncoder.prot
 const sourceByteOffset=(text,index)=>applySource(sourceEncode,sourceEncoder,[applySource(sourceSlice,text,[0,index])]).length;
 const sourceBrands={isProxy:types.isProxy,isSharedArrayBuffer:types.isSharedArrayBuffer,isTypedArray:types.isTypedArray,isDataView:types.isDataView,isArrayBuffer:types.isArrayBuffer};
 import {snapshotGuestBytes} from "../src/snapshot-guest-bytes.mjs";
+import {rejectUnsupportedInferredAggregateSource,rejectUnsupportedStructuralLoanSource} from "../src/inferred-aggregate-source-admission.mjs";
 import {rejectBidirectionalSourceControls} from "./source-bidi-admission.mjs";
 import {scalarAt,isSourceNameStart,sourceNameEnd} from "../src/source-unicode-identifiers.mjs";
 import {constants} from "node:fs";
@@ -675,7 +676,7 @@ export async function checkDelegatedPortableDiagnostics({compiler,source,compile
  }finally{await rm(scratch,{recursive:true,force:true})}
 }
 
-export async function compileOresToWasm({compiler,source,output,exportName="main",clang=process.env.CLANG||"clang",compilerSha256,environment,publication="legacy",wasmLinker,checkedOverflowOperation,operatorProfile="legacy",indexUnit,cfgUnit,compilerBuiltins,compilerBuiltinsSha256}){
+export async function compileOresToWasm({compiler,source,output,exportName="main",clang=process.env.CLANG||"clang",compilerSha256,environment,publication="legacy",wasmLinker,checkedOverflowOperation,operatorProfile="legacy",indexUnit,cfgUnit,experimentalStackAggregate=false,compilerBuiltins,compilerBuiltinsSha256}){
  if(indexUnit!==undefined&&cfgUnit!==undefined&&indexUnit!==cfgUnit)
   throw Error("declaration and CFG logical unit must match");
  if(indexUnit!==undefined||cfgUnit!==undefined){
@@ -761,6 +762,13 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  assertScalarSourceHasNoImports(sourceBytes);
  // Preserve established diagnostics, then independently fence mutable-host-intrinsic bypasses before delegation.
  rejectRawSourceControls(sourceBytes);
+ // Preserve all current-main gates; this opt-in only relaxes the inferred
+ // aggregate lexical denial. It is not a positive ABI or ownership proof.
+ rejectUnsupportedStructuralLoanSource(sourceBytes);
+ if(typeof experimentalStackAggregate!=="boolean")throw new TypeError("experimentalStackAggregate must be boolean");
+ if(!experimentalStackAggregate)rejectUnsupportedInferredAggregateSource(sourceBytes);
+ else if(typeof compilerSha256!=="string"||!/^[0-9a-f]{64}$/.test(compilerSha256))
+  throw Error("experimentalStackAggregate requires exact compiler SHA-256 pin");
  const compilerSnapshot=await readBoundedRegularFile(
   compilerPath,MAX_COMPILER_BYTES,"compiler exceeds 256 MiB executable budget");
  if(compilerSnapshot.stat.dev!==compilerStat.dev||compilerSnapshot.stat.ino!==compilerStat.ino)
