@@ -132,15 +132,17 @@ for(const [name,expression] of [
   });
 }
 
-test("int / int is not admitted as an i64 result",async t=>{
-  if(unavailable(t))return;
-  await requirePinnedCompilerInParityMode();
-  const dir=await mkdtemp(join(tmpdir(),"oreslang-wasm-parity-"));
-  t.after(()=>rm(dir,{recursive:true,force:true}));
-  const source=join(dir,"main.ores"), output=join(dir,"main.wasm");
-  await writeFile(source,header+"pub fnc main(): int { return 7 / 2; }\n");
-  await assert.rejects(()=>compileOresToWasm({compiler:resolve(compiler),source,output}));
-});
+// Merged numeric semantics v1: signed int/int truncates toward zero.
+// Exercise actual guests rather than accepting obsolete frontend denial.
+for(const [expression,expected] of [
+  ["7 / 2",3n],["-7 / 2",-3n],["7 / -2",-3n],["-7 / -2",3n],
+  ["1 / 2",0n],["-1 / 2",0n],["(-9223372036854775808) / 2",-4611686018427387904n]
+]){
+  test("signed integer quotient wasm32 guest: "+expression,async t=>{
+    const main=await compileMain(t,expression);
+    if(main)assert.equal(main(),expected);
+  });
+}
 
 // Explicit boundary probes, including checked runtime failure and strict compiler rejection.
 // All skip when LLVM compiler is absent; a skipped test is never evidence of parity.
@@ -215,76 +217,17 @@ test("Orestra-inspired receiver-bound overflow must not wrap",async t=>{
 });
 
 
-// Shared scalar tuple profile, copied verbatim from conformance Git blob 193249523cf18ef725f4900c30f3925c5bf8ce4b.
-// This is LLVM-to-Wasm target parity, NOT a second independent source compiler.
-// Extend this existing guest harness rather than adding a host-language evaluator.
-const tupleCases=[
-  {
-    "id": "flat-three",
-    "source": "pub fnc main(): int { return (5, 3, 5) |> |(a, b, c)| -> a + b + c; }\n",
-    "expected": 13
-  },
-  {
-    "id": "order-weighted",
-    "source": "pub fnc main(): int { return (2, 7, 11) |> |(a, b, c)| -> 2*a + 3*b + 4*c; }\n",
-    "expected": 69
-  },
-  {
-    "id": "discard-middle",
-    "source": "pub fnc main(): int { return (5, 99, 8) |> |(a, _, c)| -> a + c; }\n",
-    "expected": 13
-  },
-  {
-    "id": "discard-first",
-    "source": "pub fnc main(): int { return (99, 8) |> |(_, b)| -> b + 3; }\n",
-    "expected": 11
-  },
-  {
-    "id": "discard-last",
-    "source": "pub fnc main(): int { return (6, 99) |> |(a, _)| -> a + 5; }\n",
-    "expected": 11
-  },
-  {
-    "id": "discard-all",
-    "source": "pub fnc main(): int { return (5, 8) |> |(_, _)| -> 19; }\n",
-    "expected": 19
-  },
-  {
-    "id": "singleton",
-    "source": "pub fnc main(): int { return (9,) |> |(a,)| -> a; }\n",
-    "expected": 9
-  },
-  {
-    "id": "empty",
-    "source": "pub fnc main(): int { return () |> |()| -> 7; }\n",
-    "expected": 7
-  },
-  {
-    "id": "typed-leaves",
-    "source": "pub fnc main(): int { return (5, 8) |> |(a: int, b: int)| -> a + b; }\n",
-    "expected": 13
-  },
-  {
-    "id": "parenthesized-stage",
-    "source": "pub fnc main(): int { return ((5, 8) |> |(a, b)| -> a + b) + 1; }\n",
-    "expected": 14
-  },
-  {
-    "id": "nested-scalar-stage",
-    "source": "pub fnc main(): int { return (5, 8) |> |(a, b)| -> ((a, 2) |> |(x, y)| -> x*y) + b; }\n",
-    "expected": 18
-  },
-  {
-    "id": "signed-values",
-    "source": "pub fnc main(): int { return (-5, 8, 12) |> |(a, b, c)| -> a + b + c; }\n",
-    "expected": 15
-  },
-  {
-    "id": "maximum-arity",
-    "source": "pub fnc main(): int { return (1, 2, 3, 4, 5, 6, 7, 8) |> |(a,b,c,d,e,f,g,h)| -> a+b+c+d+e+f+g+h; }\n",
-    "expected": 36
-  }
-];
+// Canonical four-backend corpus. LLVM-to-Wasm is target qualification,
+// not an independent source compiler. Do not rewrite the shared fixture.
+const tupleBytes=await readFile(new URL("./fixtures/net-native-tuple-corpus-v1.json",import.meta.url));
+assert.equal(createHash("sha1").update("blob "+tupleBytes.length+"\0").update(tupleBytes).digest("hex"),
+  "d9c3aa4bdb6df10b0a97d384fc5a0d9e7ab09aec");
+const tupleCorpus=JSON.parse(tupleBytes);
+assert.equal(tupleCorpus.schema,"atto.net.scalar-tuple-guest.v1");
+assert.deepEqual(["positive","negative","overflow"].map(k=>tupleCorpus[k].length),[13,8,2]);
+const tupleIds=["positive","negative","overflow"].flatMap(k=>tupleCorpus[k].map(row=>row.id));
+assert.equal(new Set(tupleIds).size,23);
+const sourceDigest=source=>createHash("sha256").update(source,"utf8").digest("hex");
 async function compileTupleGuest(t,sourceText,expectedDiagnostic){
   if(unavailable(t))return null;
   // Always require a binary pin for these new guest execution claims, even
@@ -297,14 +240,22 @@ async function compileTupleGuest(t,sourceText,expectedDiagnostic){
   await writeFile(source,sourceText);
   const options={compiler:resolve(compiler),compilerSha256:pin,source,output};
   if(expectedDiagnostic){
+    let artifact;
     await assert.rejects(()=>compileOresToWasm(options),error=>{
+      assert.match(error.message,/^command failed \([^)]*compiler-exact\):/,"rejection must come from native compiler");
+      assert.ok([1,2].includes(error.status) && error.signal===null && !error.code,
+        "compiler must reject normally, not fail to launch or crash");
+      assert.equal(error.stdout,"","rejected source must not emit partial IR");
+      assert.ok(error.stderr?.includes(expectedDiagnostic),"native diagnostic absent");
+      artifact=createHash("sha256").update(error.stderr,"utf8").digest("hex");
       assert.ok(String(error.message).includes(expectedDiagnostic),
         "wrong rejection reason: "+error.message);
       return true;
     });
     await assert.rejects(()=>readFile(output),{code:"ENOENT"});
     assert.equal(await readFile(source,"utf8"),sourceText);
-    return null;
+    assert.match(artifact??"",/^[a-f0-9]{64}$/);
+    return {artifact};
   }
   await compileOresToWasm(options);
   assert.equal(await readFile(source,"utf8"),sourceText);
@@ -313,22 +264,44 @@ async function compileTupleGuest(t,sourceText,expectedDiagnostic){
   assert.deepEqual(WebAssembly.Module.imports(module),[]);
   const instance=await WebAssembly.instantiate(module,{});
   assert.equal(typeof instance.exports.main,"function");
-  return instance.exports.main;
+  return {main:instance.exports.main,artifact:createHash("sha256").update(bytes).digest("hex")};
 }
-for(const fixture of tupleCases){
-  test("shared tuple wasm32 guest: "+fixture.id,async t=>{
-    const main=await compileTupleGuest(t,fixture.source);
-    if(main)assert.equal(main(),BigInt(fixture.expected));
+for(const fixture of tupleCorpus.positive){
+  test("canonical shared tuple wasm32 guest: "+fixture.id,async t=>{
+    const result=await compileTupleGuest(t,fixture.source);
+    if(result){assert.equal(result.main(),BigInt(fixture.expected));t.diagnostic("SHARED_TUPLE_PASS positive "+fixture.id+" "+sourceDigest(fixture.source)+" "+result.artifact);}
   });
 }
+// Expected LLVM parser diagnostics are derived from current Parser.cpp,
+// not inferred from arbitrary failures of the bridge or clang.
+const negativeDiagnostics=[
+  "NATIVE_TUPLE_PATTERN_DUPLICATE_BINDING",
+  "NATIVE_TUPLE_PATTERN_ARITY",
+  "NATIVE_TUPLE_PATTERN_SINGLETON",
+  "NATIVE_TUPLE_PATTERN_BODY",
+  "NATIVE_TUPLE_PATTERN_TYPE",
+  "NATIVE_TUPLE_PATTERN_BODY",
+  "NATIVE_TUPLE_PATTERN_TYPED_DISCARD",
+  "native tuple literal unsupported"
+];
+for(const [i,fixture] of tupleCorpus.negative.entries()){
+  test("canonical shared tuple wasm32 rejection: "+fixture.id,async t=>{
+    const result=await compileTupleGuest(t,fixture.source,negativeDiagnostics[i]);
+    if(result)t.diagnostic("SHARED_TUPLE_PASS negative "+fixture.id+" "+sourceDigest(fixture.source)+" "+result.artifact);
+  });
+}
+for(const fixture of tupleCorpus.overflow){
+  test("canonical shared tuple wasm32 discarded overflow: "+fixture.id,async t=>{
+    const result=await compileTupleGuest(t,fixture.source);
+    if(result){assert.throws(()=>result.main(),WebAssembly.RuntimeError);t.diagnostic("SHARED_TUPLE_PASS overflow "+fixture.id+" "+sourceDigest(fixture.source)+" "+result.artifact);}
+  });
+}
+// Retain the two earlier capability regressions outside the canonical corpus.
 for(const [name,expression,diagnostic] of [
-  ["duplicate","(1,2) |> |(a,a)| -> a","NATIVE_TUPLE_PATTERN_DUPLICATE_BINDING"],
-  ["arity","(1,2) |> |(a,b,c)| -> a","NATIVE_TUPLE_PATTERN_ARITY"],
-  ["discard-read","(1,2) |> |(a,_)| -> _","NATIVE_TUPLE_PATTERN_BODY"],
   ["scalar","1 |> |(a,b)| -> a+b","NATIVE_INLINE_LAMBDA_UNSUPPORTED"],
   ["tuple escape","(1,2)","native tuple literal unsupported"]
 ]){
-  test("shared tuple wasm32 compiler rejection: "+name,async t=>{
+  test("additional tuple wasm32 compiler rejection: "+name,async t=>{
     await compileTupleGuest(t,"pub fnc main(): int { return "+expression+"; }\n",diagnostic);
   });
 }

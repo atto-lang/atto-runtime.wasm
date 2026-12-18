@@ -1,0 +1,19 @@
+name: ORESI fixture reference (HOST_ONLY)
+on:
+  pull_request:
+    paths: ['tests/oresi_fixture_reference.test.mjs','.github/workflows/oresi-fixture-reference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: |
+          test "$(git hash-object tests/oresi_fixture_reference.test.mjs)" = df107ac59028a9350336a8161f6e556549627de6
+          node --test tests/oresi_fixture_reference.test.mjs
