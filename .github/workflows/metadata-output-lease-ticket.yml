@@ -1,0 +1,35 @@
+name: Host metadata output lease ticket proof
+on:
+  pull_request:
+    paths:
+      - 'experiments/left_right_metadata_probe.c'
+      - 'experiments/left_right_metadata_probe.mjs'
+      - 'verification/formal/metadata-output-lease-ticket.smt2'
+      - '.github/workflows/metadata-output-lease-ticket.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Replay full-width ticket model and witnesses
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          z3 -T:30 verification/formal/metadata-output-lease-ticket.smt2 > "$RUNNER_TEMP/actual" 2> "$RUNNER_TEMP/errors"
+          test ! -s "$RUNNER_TEMP/errors"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat sat sat > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          echo 'METADATA_OUTPUT_LEASE_MODEL_PASS safety=9 witnesses=6'
+          git diff --exit-code HEAD --
