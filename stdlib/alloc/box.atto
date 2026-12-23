@@ -1,4 +1,4 @@
-// Compiler-local source candidate for atto-source.wasm; no shared source dependency.
+// Compiler-local source candidate for atto-runtime.wasm; no shared source dependency.
 // Backend-owned alloc/box module (AttoLang source, not a host-language Box).
 // OwnedBox<T> is a move-only, single-slot heap object.
 // The consuming generic parameter syntax is a TARGET contract; unsupported
