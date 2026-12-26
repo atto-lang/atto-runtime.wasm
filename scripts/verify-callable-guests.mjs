@@ -1,0 +1,25 @@
+import {readFileSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {runIsolatedCoreGuest} from '../src/isolated-runner.mjs';
+
+const [registry,directory]=process.argv.slice(2);
+const hash=data=>createHash('sha256').update(data).digest('hex');
+const data=readFileSync(registry);
+assert.equal(hash(data),'7d772745fec8af8e1830cf9ddd66a1d62684a30029e1924dc399cfdf798557ef');
+const files=new Set(readdirSync(directory));
+let passed=0;
+for(const line of data.toString('utf8').trimEnd().split('\n')){
+  const [id,value]=line.split('\t');
+  if(value==='reject')continue;
+  const name='guest-'+id+'.wasm';
+  assert(files.delete(name),name);
+  const bytes=readFileSync(join(directory,name));
+  const guest=await runIsolatedCoreGuest(bytes,{entry:'main',expectedSha256:hash(bytes)});
+  assert.equal(guest.value,BigInt(value),id);
+  passed++;
+}
+assert.equal(files.size,0);
+assert.equal(passed,77);
+console.log('isolated scalar guest results verified:',passed);
