@@ -1,5 +1,6 @@
-// WASM-owned AttoLang process admission source, pure checks only.
-// Browser Wasm has no native child-process capability; pure checks do not supply one.
+// Shared AttoLang core source: stdlib/core/process_policy.atto (atto-common-source).
+// Compilers pin and vendor it via vendor/atto-stdlib/lock.json; see docs/SHARED_STDLIB.md.
+// .atto process admission logic.
 // Host must check actual RUN capability and canonical command grants. Success
 // here never authorizes spawning or grants OS handles.
 define module ProcessPolicy as
