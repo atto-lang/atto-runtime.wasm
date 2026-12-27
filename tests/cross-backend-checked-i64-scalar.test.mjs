@@ -310,7 +310,7 @@ for(const [name,expression] of [
   ["last","(5,9223372036854775807+1) |> |(a,_)| -> a"]
 ]){
   test("shared tuple wasm32 discarded overflow: "+name,async t=>{
-    const main=await compileTupleGuest(t,"pub fnc main(): int { return "+expression+"; }\n");
-    if(main)assert.throws(()=>main(),WebAssembly.RuntimeError);
+    const result=await compileTupleGuest(t,"pub fnc main(): int { return "+expression+"; }\n");
+    if(result)assert.throws(()=>result.main(),WebAssembly.RuntimeError);
   });
 }
