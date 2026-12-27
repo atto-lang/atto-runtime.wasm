@@ -639,6 +639,7 @@ export async function checkDelegatedPortableDiagnostics({compiler,source,compile
  const sourceBytes=(await readBoundedRegularFile(sourcePath,MAX_SOURCE_BYTES)).bytes;
  assertScalarSourceHasNoImports(sourceBytes);
  rejectRawSourceControls(sourceBytes);
+ rejectUnsupportedDurableM0Source(sourceBytes);
  const compilerBytes=(await readBoundedRegularFile(compilerPath,MAX_COMPILER_BYTES)).bytes;
  if(sha(compilerBytes)!==compilerSha256)throw Error("diagnostic compiler digest mismatch");
  const sourceSha256=sha(sourceBytes);
