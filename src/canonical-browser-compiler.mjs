@@ -86,7 +86,7 @@ export async function createCompiler(compilerBytes) {
       const [sourceSha256,factsSha256]=await Promise.all([hex(a),hex(bytes)]);
       if(h.source_sha256!==sourceSha256) fault('Compiler index source digest mismatch');
       return {ok:true,jsonl,sourceSha256,factsSha256,producer:'atto-source.rs',
-        executionBackend:'atto-source.wasm',scope:'rust-browser-compiler-facts',diagnostics:[]};
+        executionBackend:'atto-runtime.wasm',scope:'rust-browser-compiler-facts',diagnostics:[]};
     },
     // Opt-in ATP1 direct-import project ABI. The caller supplies a closed
     // logical file map; no filesystem/network lookup or source concatenation.

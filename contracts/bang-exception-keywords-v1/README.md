@@ -34,7 +34,7 @@ Wasm host/worker integration must not synthesize guest exceptional control. Admi
 - Test exact contiguous spellings, space-separated `trap !`/etc., identifiers such as `trapped`, string/comment trivia, and inequality/ownership punctuation collisions.
 - Verify positive parse, negative type/effect diagnostics, `Result` capture identity, panic escalation and supervisor CONTROL routing **only** on backends that genuinely implement these semantics.
 - Separate lexer/parser tests, static source checks, host simulations, and actual AOT/Wasm guest execution. A missing or zero-step execution is **NOT_EXECUTED**, not a pass.
-- Before promotion or merge, reconcile overlapping in-flight feature work (notably `atto-source.rs` #327/#331, `atto-source.llvm` #75, `atto-source.net` #117, `atto-source.wasm` #51, `atto-source.java` #67), and obtain exact-head CI and required independent approvals.
+- Before promotion or merge, reconcile overlapping in-flight feature work (notably `atto-source.rs` #327/#331, `atto-source.llvm` #75, `atto-source.net` #117, `atto-runtime.wasm` #51, `atto-source.java` #67), and obtain exact-head CI and required independent approvals.
 
 ## Cross-compiler reconciliation (2026-11-20)
 
@@ -45,7 +45,7 @@ in a README:
 | Surface | Relevant current PR | Required evidence |
 | --- | --- | --- |
 | Rust source/wasm32 | [atto-source.rs #449](https://github.com/atto-lang/atto-source.rs/pull/449), [#331](https://github.com/atto-lang/atto-source.rs/pull/331) | bang lexer adjacency, typed Error and Result, actual compiled guest |
-| Wasm scalar integration | [atto-source.wasm #51](https://github.com/atto-lang/atto-source.wasm/pull/51) | independently pinned Rust compiler plus compiled Wasm Result guest |
+| Wasm scalar integration | [atto-runtime.wasm #51](https://github.com/atto-lang/atto-runtime.wasm/pull/51) | independently pinned Rust compiler plus compiled Wasm Result guest |
 | .NET | [atto-source.net #117](https://github.com/atto-lang/atto-source.net/pull/117) | real CIL/NativeAOT Result guest rather than IR-only simulation |
 | JS source | [atto-source.js #97](https://github.com/atto-lang/atto-source.js/pull/97) | unsupported effects rejected before ESM publication |
 | Forge | [atto-source.forge #183](https://github.com/atto-lang/atto-source.forge/pull/183) | unsupported Result/trap sources rejected before native object emission |

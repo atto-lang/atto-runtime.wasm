@@ -11,7 +11,7 @@ Status: **DRAFT / NOT AUTHORIZED FOR SOURCE TRANSFER** (2026-11-20).
 - This is *capacity evidence only*. The run concerned a separate scoped Rust snapshot. It does **not** prove that this WASM repository's source was copied, approved, built, or tested.
 
 ## Source authority: currently denied
-The effective policy on `atto-lang/atto-source.wasm` `main` currently has:
+The effective policy on `atto-lang/atto-runtime.wasm` `main` currently has:
 - `.github/private-ci-independent-reviewer.json`: `enabled: false`, `reviewer: null`.
 - `.github/private-ci-approved-repositories.txt`: no active destination entries.
 - `.github/private-ci-approved-source-snapshots.txt`: no active source snapshot entries.

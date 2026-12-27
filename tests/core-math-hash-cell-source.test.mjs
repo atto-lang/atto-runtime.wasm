@@ -9,7 +9,7 @@ import {assertScalarSourceHasNoImports} from "../scripts/compile-ores.mjs";
 const expected = Object.freeze({
   "math": "dc8c4f16f2b96639951cc63b5c92eb9ac4814db6",
   "hash": "85b6f087a1e7a1b7e775d9ee5c89734fcf5eb98f",
-  "cell": "1561f8e71fc831d5787b8652a108d0fb87714503"
+  "cell": "0a53733d981a7f9beaf7a3fbbe5a2cc27b1c07c6"
 });
 function gitBlob(bytes) {
   return createHash("sha1").update(Buffer.from("blob " + bytes.length + "\0"))

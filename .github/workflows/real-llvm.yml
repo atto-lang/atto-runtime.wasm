@@ -27,7 +27,7 @@ jobs:
           test "$GITHUB_EVENT_NAME" = 'workflow_dispatch'
           test "$GITHUB_REF" = 'refs/heads/main'
           test "$GITHUB_REF_PROTECTED" = 'true'
-          test "$GITHUB_REPOSITORY" = 'atto-lang/atto-source.wasm'
+          test "$GITHUB_REPOSITORY" = 'atto-lang/atto-runtime.wasm'
       - name: Require authorized private LLVM read access
         shell: bash
         env:

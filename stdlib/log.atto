@@ -1,4 +1,4 @@
-// Backend-owned native Atto log admission policy for atto-source.wasm.
+// Backend-owned native Atto log admission policy for atto-runtime.wasm.
 // Do not replace with host wasm code. File-level namespace, not module.
 // Stage 1: pure filtering, severity names and overflow-safe sink byte policy.
 // Stage 2: typed records, bounded queue, async sink and real guest test remain gated.

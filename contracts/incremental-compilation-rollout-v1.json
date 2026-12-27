@@ -1,6 +1,6 @@
 {
   "schema": "atto.incremental-compilation-rollout.v1",
-  "repository": "atto-lang/atto-source.wasm",
+  "repository": "atto-lang/atto-runtime.wasm",
   "status": "DESIGN_ONLY",
   "implementation_complete": false,
   "executed_compiler_guest_evidence": false,

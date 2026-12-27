@@ -325,13 +325,24 @@ PUBLIC_IDS = {
     "rs": 1448702852, "js": 1448703338, "hdl": 1448703717,
 }
 
+# Public repository name prefixes. The wasm backend is the JavaScript-hosted
+# runtime, not a compiler backend, so its repository was renamed from
+# atto-lang/atto-source.wasm to atto-lang/atto-runtime.wasm (2026-12-17).
+# Renaming keeps the immutable repository ID, so PUBLIC_IDS is unchanged.
+PUBLIC_NAME_PREFIXES = {"wasm": "atto-runtime"}
+
+
+def public_repository_name(backend):
+    return ("atto-lang/" + PUBLIC_NAME_PREFIXES.get(backend, "atto-source")
+            + "." + backend)
+
 
 def verify_public(backend):
     """Validate public event identity only; never authorize source transfer."""
     if backend not in PUBLIC_IDS:
         raise ValueError("unknown public Atto backend")
     verify_static_contract()
-    name = "atto-lang/atto-source." + backend
+    name = public_repository_name(backend)
     repo_id = PUBLIC_IDS[backend]
     if (os.getenv("GITHUB_ACTIONS") != "true"
             or os.getenv("GITHUB_REPOSITORY") != name

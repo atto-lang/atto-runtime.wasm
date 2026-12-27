@@ -83,7 +83,7 @@ fn verify_bytes(raw: &[u8], repository_name: &str) -> Result<BTreeMap<String, Va
     // declaration identity. This verifier does not authorize source exports
     // or attest compiler/runtime parity. No wildcard or prefix aliases.
     let declaration_name = match repository_name {
-        "atto-source.wasm" => "oreslang-source.wasm",
+        "atto-runtime.wasm" => "oreslang-source.wasm",
         other => other,
     };
     let expected_upstreams = upstreams(declaration_name).ok_or_else(|| invalid("unknown source repository"))?;
@@ -394,14 +394,14 @@ mod tests {
     #[test]
     fn migrated_wasm_checkout_retains_exact_declaration_identity() {
         let raw = valid("oreslang-source.wasm");
-        let verified = verify_bytes(&raw, "atto-source.wasm").unwrap();
+        let verified = verify_bytes(&raw, "atto-runtime.wasm").unwrap();
         assert_eq!(verified["evidence"], Value::String("not-attested".into()));
-        assert!(verify_bytes(&valid("oreslang-source.llvm"), "atto-source.wasm").is_err());
-        assert!(verify_bytes(&raw, "atto-source.wasm-copy").is_err());
+        assert!(verify_bytes(&valid("oreslang-source.llvm"), "atto-runtime.wasm").is_err());
+        assert!(verify_bytes(&raw, "atto-runtime.wasm-copy").is_err());
         assert!(verify_bytes(&raw, "atto-source.js").is_err());
         let fake = manifest("oreslang-source.wasm", "verified", NOTE,
             upstreams("oreslang-source.wasm").unwrap());
-        assert!(verify_bytes(&fake, "atto-source.wasm").is_err());
+        assert!(verify_bytes(&fake, "atto-runtime.wasm").is_err());
     }
 
     #[test]

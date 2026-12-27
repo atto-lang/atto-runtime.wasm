@@ -13,13 +13,13 @@ test('preserves exact delegated transport, never relabels it as an independent p
   const bytes=wire(header,fn);
   const receipt=validateDelegatedIndexFacts(bytes,unit,hash);
   assert.equal(receipt.producer,'atto-source.llvm');
-  assert.equal(receipt.executionBackend,'atto-source.wasm');
+  assert.equal(receipt.executionBackend,'atto-runtime.wasm');
   assert.equal(receipt.scope,'delegated-partial-facts');
   assert.equal(receipt.factsSha256,sha(bytes));
   assert.equal(receipt.jsonl,bytes.toString('utf8'));
 });
 test('reject wrong identities, partial transport, malformed encodings and overclaim',()=>{
-  for(const bytes of [wire({...header,compiler:'atto-source.wasm'},fn),
+  for(const bytes of [wire({...header,compiler:'atto-runtime.wasm'},fn),
     wire({...header,unit:'other'},fn),wire({...header,source_sha256:'0'.repeat(64)},fn),
     wire({...header,outcome:'rejected'},fn),wire(header,{...fn,coverage:'full'}),
     wire(header),wire(header,header,fn),wire(header,null),wire(header,fn).subarray(0,-1),

@@ -37,7 +37,7 @@ try{
     const {instance}=await WebAssembly.instantiate(bytes);
     assert.equal(instance.exports.main(),want);
     const cfg=JSON.parse(e.json);
-    for(const changed of [{...cfg,producer:'atto-source.wasm'},{...cfg,unit:'other'},
+    for(const changed of [{...cfg,producer:'atto-runtime.wasm'},{...cfg,unit:'other'},
         {...cfg,source_sha256:'0'.repeat(64)},{...cfg,functions:[]},{...cfg,scope:'full'}])
       assert.throws(()=>validateDelegatedIndexCfg(Buffer.from(JSON.stringify(changed)+'\n'),unit,sha(text)));
     count++;

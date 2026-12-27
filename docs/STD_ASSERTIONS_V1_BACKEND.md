@@ -1,4 +1,4 @@
-# atto-source.wasm: std.assert candidate and atto-test assertions
+# atto-runtime.wasm: std.assert candidate and atto-test assertions
 
 **Status: SOURCE_ONLY / NOT_EXECUTED.** This is a backend-local implementation candidate, **not proof of compiler, AOT or runtime parity**.
 

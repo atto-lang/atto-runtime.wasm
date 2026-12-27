@@ -35,7 +35,7 @@ export function validateDelegatedIndexFacts(bytes,unit,sourceSha256) {
   // The bytes are preserved, not repaired, normalized, relabeled or admitted
   // into an index here. The index consumer must validate full row semantics.
   return {schema:'atto-wasm-delegated-index-v1',producer:'atto-source.llvm',
-    executionBackend:'atto-source.wasm',scope:'delegated-partial-facts',
+    executionBackend:'atto-runtime.wasm',scope:'delegated-partial-facts',
     unit,sourceSha256,factsSha256:digest(bytes),jsonl};
 }
 export function collectDelegatedIndexFacts({compiler,source,cwd,unit,sourceSha256}){
@@ -64,7 +64,7 @@ export function validateDelegatedIndexCfg(bytes,unit,sourceSha256) {
   // This is transport only. Full typed CFG validation and proof remain
   // the consumer's responsibility; do not treat this envelope as a certificate.
   return {schema:'atto-wasm-delegated-cfg-v1',producer:'atto-source.llvm',
-    executionBackend:'atto-source.wasm',scope:'delegated-normal-flow-scalar-ssa',
+    executionBackend:'atto-runtime.wasm',scope:'delegated-normal-flow-scalar-ssa',
     unit,sourceSha256,cfgSha256:digest(bytes),json};
 }
 export function collectDelegatedIndexCfg({compiler,source,cwd,unit,sourceSha256}) {

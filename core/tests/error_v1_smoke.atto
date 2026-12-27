@@ -1,4 +1,4 @@
-// atto-source.wasm: candidate Atto guest fixture; NOT_EXECUTED until module import,
+// atto-runtime.wasm: candidate Atto guest fixture; NOT_EXECUTED until module import,
 // Option/int support and guest execution are verified on this exact commit.
 import module error from "atto.core/error";
 pub fnc main(): int {

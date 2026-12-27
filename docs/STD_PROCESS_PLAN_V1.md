@@ -52,7 +52,7 @@ backpressured async byte streams. Cancellation must cause physical
 retirement, and process exit must not be confused with task cancellation.
 
 The existing [Wasm JIT process isolation PR #181]
-(https://github.com/atto-lang/atto-source.wasm/pull/181) is a separate,
+(https://github.com/atto-lang/atto-runtime.wasm/pull/181) is a separate,
 development-only *host runner*, not guest arbitrary `std.process`. Do not
 reuse its untrusted-worker launch permission as guest subprocess authority.
 

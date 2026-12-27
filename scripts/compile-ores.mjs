@@ -639,6 +639,7 @@ export async function checkDelegatedPortableDiagnostics({compiler,source,compile
  const sourceBytes=(await readBoundedRegularFile(sourcePath,MAX_SOURCE_BYTES)).bytes;
  assertScalarSourceHasNoImports(sourceBytes);
  rejectRawSourceControls(sourceBytes);
+ rejectUnsupportedDurableM0Source(sourceBytes);
  const compilerBytes=(await readBoundedRegularFile(compilerPath,MAX_COMPILER_BYTES)).bytes;
  if(sha(compilerBytes)!==compilerSha256)throw Error("diagnostic compiler digest mismatch");
  const sourceSha256=sha(sourceBytes);
@@ -671,7 +672,7 @@ export async function checkDelegatedPortableDiagnostics({compiler,source,compile
   // Preserve raw bytes, do not parse and reserialize or assert semantic
   // qualification. The common strict-wire semantic oracle is a separate gate.
   return {schema:"atto-wasm-delegated-diagnostic-transport-v1",producer:"atto-source.llvm",
-   executionBackend:"atto-source.wasm",scope:"DELEGATED_CHECK_ONLY",compilerSha256,sourceSha256,
+   executionBackend:"atto-runtime.wasm",scope:"DELEGATED_CHECK_ONLY",compilerSha256,sourceSha256,
    file,exitCode:r.status,stderrBytes:Buffer.from(r.stderr),qualified:false};
  }finally{await rm(scratch,{recursive:true,force:true})}
 }
