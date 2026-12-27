@@ -15,3 +15,11 @@ The input digest passed to the worker protects the copied bytes. It cannot
 authenticate artifact origin. The 25 compile-negative cases remain compiler
 checks. Browser-default exports do not satisfy the isolated scalar ABI.
 No runtime admission rules change.
+
+For the extended 91-module archive, supply the second pinned registry too.
+
+```sh
+node scripts/verify-callable-guests.mjs /path/to/cases.tsv /path/to/guests /path/to/refs.tsv
+```
+
+The extension adds 14 executable cases and 13 compiler rejections.

@@ -4,13 +4,16 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {runIsolatedCoreGuest} from '../src/isolated-runner.mjs';
 
-const [registry,directory]=process.argv.slice(2);
+const [registry,directory,refRegistry]=process.argv.slice(2);
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const data=readFileSync(registry);
 assert.equal(hash(data),'7d772745fec8af8e1830cf9ddd66a1d62684a30029e1924dc399cfdf798557ef');
+const refs=refRegistry?readFileSync(refRegistry):null;
+if(refs)assert.equal(hash(refs),'c8e6d8a445d65283cf2b8aa624d9ca48863bd436334e2e995bb359f30a574ca6');
+const rows=refs?Buffer.concat([data,refs]):data;
 const files=new Set(readdirSync(directory));
 let passed=0;
-for(const line of data.toString('utf8').trimEnd().split('\n')){
+for(const line of rows.toString('utf8').trimEnd().split('\n')){
   const [id,value]=line.split('\t');
   if(value==='reject')continue;
   const name='guest-'+id+'.wasm';
@@ -21,5 +24,5 @@ for(const line of data.toString('utf8').trimEnd().split('\n')){
   passed++;
 }
 assert.equal(files.size,0);
-assert.equal(passed,77);
+assert.equal(passed,refs?91:77);
 console.log('isolated scalar guest results verified:',passed);
