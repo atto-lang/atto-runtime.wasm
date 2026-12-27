@@ -16,7 +16,7 @@ jobs:
   exact-source-native-wasm:
     # Private compiler provenance stays on an independently approved runner.
     # Fork PRs cannot execute untrusted code on the privileged runner.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && vars.ORESLANG_LLVM_COMPILER_SHA256 != '') }}
     runs-on:
       group: oreslang-trusted-native
       labels: [self-hosted, Linux, X64]

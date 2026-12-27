@@ -25,8 +25,8 @@ test('real browser compiler emits policy Wasm and ESM guests',{skip:!required},a
   return b.toString('utf8');
  };
  pinned('tests/arena-policy-differential-v1.mjs','f98055af7bb9b8952664946d2b2a1f3a735dc283');
- const core=pinned('stdlib/policy/core/arena_limits.atto','5928e893a2ce1baadb0376a4ccb14f63249f77d4');
- const life=pinned('stdlib/policy/alloc/arena_lifecycle.atto','e4795c6d4bd561be3d913cdc617d103d0e2828c8');
+ const core=pinned('stdlib/policy/core/arena_limits.atto','d0a368c312ed27debf0cefb31b68c16cbcf5266e');
+ const life=pinned('stdlib/policy/alloc/arena_lifecycle.atto','fbd7346de30eecb8b92ec7fe53ea39a5e9907b81');
  const fixed=pinned('tests/fixtures/arena-quota-lifecycle-guest.atto','2b1eb28f07b792f2727abe9a5691849f024e304a');
  const run=async(source,target,want)=>{
   const r=compiler.compile(source,target);

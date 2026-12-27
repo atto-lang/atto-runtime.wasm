@@ -1,4 +1,4 @@
-// Run every ordinary test plus the five compiled-reducer tests with their fixture.
+// Run every ordinary test plus the compiled-reducer tests with their fixture.
 import {mkdtempSync, readdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -12,6 +12,7 @@ const fixtureTests = new Set([
   'tests/supervisor-stop-drain-fixedpoint.test.mjs',
   'tests/supervisor-stop-physical-receipt.test.mjs',
   'tests/supervisor-stop-node-worker.test.mjs',
+  'tests/supervisor-stop-node-worker-resource-debt.test.mjs',
 ]);
 const all = ['tests', 'src'].flatMap(dir => readdirSync(join(root, dir))
   .filter(name => name.endsWith('.test.mjs')).map(name => `${dir}/${name}`)).sort();
