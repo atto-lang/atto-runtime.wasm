@@ -1,6 +1,5 @@
-// Atto Wasm Cell borrow policy only. Absolutely no live Cell<T>/RefCell<T>.
-// Cannot mutate an aliased owner, invent an atomic borrow ticket, share a
-// pointer with a worker or escape a borrow across await/select.
+// Cell borrow policy: *not* shared mutable storage or RefCell<T>.
+// A predicate result must NEVER be represented as a live borrow capability.
 define module cell as
   pub fnc can_borrow_read(int readers, bool writer_active): bool {
     return readers >= 0 && readers < 65535 && !writer_active;
