@@ -19,9 +19,9 @@ permissions:
   contents: read
 jobs:
   audit:
-    uses: atto-lang/atto-common-source/.github/workflows/shared-stdlib-admission.yml@bd699a79bd4361c116df955ae46be293a7c0c407
+    uses: atto-lang/atto-common-source/.github/workflows/shared-stdlib-admission.yml@34d0d9dc2963f3ca367e47c0fa0efcdaee210464
     with:
-      tool_revision: 'bd699a79bd4361c116df955ae46be293a7c0c407'
+      tool_revision: '34d0d9dc2963f3ca367e47c0fa0efcdaee210464'
   browser-guest:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
