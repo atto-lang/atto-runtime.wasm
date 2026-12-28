@@ -23,3 +23,12 @@ node scripts/verify-callable-guests.mjs /path/to/cases.tsv /path/to/guests /path
 ```
 
 The extension adds 14 executable cases and 13 compiler rejections.
+
+For the full archive from atto-lang/atto-source.rs#2320 extract every Wasm file
+and pass all three registries in order. The verifier requires exactly 98
+successful modules, including the seven intrinsic controls. The compiler checks
+the other 62 programs for rejection.
+
+```sh
+node scripts/verify-callable-guests.mjs cases.tsv guests refs.tsv intrinsics.tsv
+```
