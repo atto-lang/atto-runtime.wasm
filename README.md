@@ -2,6 +2,8 @@
 
 # atto-runtime.wasm
 
+> **Repository rename:** this repository was renamed from `atto-lang/atto-source.wasm` to `atto-lang/atto-runtime.wasm` (it is an execution host, not a separate source compiler). Old `atto-source.wasm` URLs redirect here automatically; historical documents and dated migration inventories may still use the old name.
+
 AttoLang (formerly Oreslang / ores-lang) uses `atto` as the canonical developer CLI and `attoc` as the compiler CLI where implemented. This repository is an execution host, not a separate source compiler; use the verified compiler from [atto-source.rs](https://github.com/atto-lang/atto-source.rs). Preserve host-specific commands and historical compatibility identifiers until independently tested. Report compiler and runtime evidence separately, with exact source heads and explicit unsupported or not-executed states.
 
 ## WebAssembly architecture and repository relationships
