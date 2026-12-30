@@ -1,0 +1,25 @@
+name: Theatre historical roster Wasm (HOST ONLY)
+on:
+  pull_request:
+    paths: ['verification/theatre-transaction-binding-v1/historical_roster.c','verification/theatre-transaction-binding-v1/test_historical_roster.mjs','.github/workflows/theatre-historical-roster.yml']
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact Wasm witness
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          cd verification/theatre-transaction-binding-v1
+          for opt in 0 3; do
+            clang --target=wasm32 -std=c17 -Wall -Wextra -Werror -O"$opt" -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--export=roster_input -Wl,--export=roster_output -Wl,--export=manifest -Wl,--export=ack -Wl,--export-memory historical_roster.c -o "$RUNNER_TEMP/roster.wasm"
+            node test_historical_roster.mjs "$RUNNER_TEMP/roster.wasm"
+          done

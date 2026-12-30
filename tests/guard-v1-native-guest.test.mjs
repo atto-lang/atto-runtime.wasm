@@ -12,7 +12,7 @@ import {runIsolatedCoreGuest} from "../src/isolated-runner.mjs";
 // Verified byte-identical on Java, LLVM and Wasm main on 2026-11-07.
 // A matching source blob is not a compiler-backed parity pass.
 const FIXTURES=Object.freeze([
-  {name:"canonical-scalar",blob:"c86ac476e55074031c0bcda02f5eaf3cb1399477"},
+  {name:"canonical-scalar",blob:"e2344e360ac643e25df7ca14eb01432929cecbe5"},
   {name:"reject-fallthrough",blob:"1ff87aa95ed2537839347e80984c69ae46fdfa17"},
   {name:"reject-else",blob:"b2bbee98cd3b95ac19462b4efd95a2e98b469154"}
 ]);

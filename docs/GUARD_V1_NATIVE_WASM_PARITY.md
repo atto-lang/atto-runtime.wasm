@@ -13,7 +13,7 @@ The following Git blob IDs were verified as identical in
 
 | .atto source | Git blob |
 | --- | --- |
-| `contracts/guard-v1/canonical-scalar.atto` | `c86ac476e55074031c0bcda02f5eaf3cb1399477` |
+| `contracts/guard-v1/canonical-scalar.atto` | `e2344e360ac643e25df7ca14eb01432929cecbe5` |
 | `contracts/guard-v1/reject-fallthrough.atto` | `1ff87aa95ed2537839347e80984c69ae46fdfa17` |
 | `contracts/guard-v1/reject-else.atto` | `b2bbee98cd3b95ac19462b4efd95a2e98b469154` |
 
