@@ -1,5 +1,6 @@
 import {Worker} from 'node:worker_threads';
 import {createHash, randomBytes} from 'node:crypto';
+import {MonotonicIdentityV1} from './monotonic-identity-v1.mjs';
 import {snapshotGuestBytes} from './snapshot-guest-bytes.mjs';
 import {inspectWasmBytes} from '../scripts/inspect-core-memory.mjs';
 import {assertScalarActorAbi} from '../scripts/actor-scalar-abi.mjs';
@@ -59,9 +60,11 @@ const bounded = (n, min, max, name) => {
 export class PooledWasmActors {
   #carriers = [];
   #actors = new Map();
-  #nextId = 0;
-  #nextTicket = 0;
+  #nextId = new MonotonicIdentityV1();
+  #nextTicket = new MonotonicIdentityV1();
+  #spawned = 0;
   #isolatedGuestFaults = 0;
+  #typedTerminalControls = 0;
   #closed = false;
   #shutdownPromise = null;
   #maxActors;
@@ -113,11 +116,34 @@ export class PooledWasmActors {
   get activeWorkerCount() {return this.#carriers.filter(c => !c.dead).length;}
   get isolatedGuestFaultCount() {return this.#isolatedGuestFaults;}
 
+  get typedTerminalControlCount() {return this.#typedTerminalControls;}
+
+  #notifySupervisor(actor, control) {
+    if (!actor.onTerminalControl) return;
+    queueMicrotask(() => {
+      // Observer code is host-local and untrusted as runtime evidence. It
+      // never changes physical fault attribution or blocks the carrier.
+      try {
+        const observed = actor.onTerminalControl(control);
+        if (observed && typeof observed.then === 'function')
+          Promise.resolve(observed).catch(() => {});
+      } catch {}
+    });
+  }
+
   #enqueue(actor, kind, extra = {}) {
     if (this.#closed || actor.phase === 'retired')
       return Promise.reject(Error('actor pool retired'));
+    const ticket = this.#nextTicket.issue();
+    if (ticket === null) {
+      // No further Worker receipt can be correlated without reusing a ticket.
+      // Fence the pool and use its physical termination barrier; a failed
+      // termination receipt still pins unconfirmed actor storage.
+      const error = Error('actor operation identity exhausted');
+      return this.#shutdown(error).then(() => { throw error; });
+    }
     return new Promise((resolve, reject) => {
-      const op = {kind, ticket: ++this.#nextTicket, resolve, reject, ...extra};
+      const op = {kind, ticket, resolve, reject, ...extra};
       actor.pending.add(op);
       actor.queue.push(op);
       this.#markReady(actor);
@@ -203,6 +229,23 @@ export class PooledWasmActors {
       actor.outstanding = 0;
       actor.queued = false;
       ++this.#isolatedGuestFaults;
+      // CONTROL is host-authoritative: minted ONLY after validating the
+      // active Worker's ticket/incarnation and completed actor retirement.
+      // The supervisor must NOT restart from an ordinary unreachable trap;
+      // it still needs an explicit notice to revoke its now-dead handle.
+      const control = Object.freeze({
+        schemaVersion: 1,
+        kind: 'ACTOR_TERMINAL_CONTROL',
+        reason: message.code,
+        actorId: actor.id,
+        terminalTicket: op.ticket,
+        actorRetired: true,
+        frameQuiescent: true,
+        carrierRetained: true
+      });
+      if (message.code === 'STACK_BUDGET_EXHAUSTED_V1')
+        ++this.#typedTerminalControls;
+      this.#notifySupervisor(actor, control);
       // All other actors on the healthy Worker retain their own instances,
       // memories and queues. In-flight messages for the dead actor are denied.
       this.#pump(carrier);
@@ -223,6 +266,20 @@ export class PooledWasmActors {
     if (op.kind === 'stop') {actor.phase = 'retired'; this.#actors.delete(actor.id);}
     op.resolve(message.result);
     this.#pump(carrier);
+  }
+  // CONTROL claims a physical exit, so a resolved terminate() receipt is not
+  // enough: Node reports threadId -1 only after the native Worker has exited.
+  #notifyCarrierExit(actor) {
+    if (actor.carrier.worker.threadId !== -1) return;
+    this.#notifySupervisor(actor, Object.freeze({
+      schemaVersion: 1,
+      kind: 'ACTOR_CARRIER_TERMINAL_CONTROL',
+      reason: 'CARRIER_RETIRED',
+      actorId: actor.id,
+      actorRetired: true,
+      carrierRetained: false,
+      physicalExitConfirmed: true
+    }));
   }
   // Shared-carrier failure domains: a guest trap, deadline, forged receipt or
   // unexpected Worker exit retires ONLY the actors pinned to that carrier.
@@ -256,6 +313,7 @@ export class PooledWasmActors {
           actor.pending.clear();
           actor.queue.length = 0;
           this.#actors.delete(actor.id);
+          this.#notifyCarrierExit(actor);
         }
         // Memory may be released only after the terminated Worker cannot
         // execute any more guest turns. Drop dead dispatch references here.
@@ -304,6 +362,7 @@ export class PooledWasmActors {
       // and their carrier references pinned; callers must not infer safe reuse
       // or reclamation from a rejected close() or the absence of pending work.
       if (!uncertain) {
+        for (const actor of this.#actors.values()) this.#notifyCarrierExit(actor);
         this.#actors.clear();
         for (const carrier of this.#carriers) {
           carrier.ready.length = 0;
@@ -321,8 +380,11 @@ export class PooledWasmActors {
   async spawn(bytes, options = {}) {
     rejectElasticOptions(options);
     schedulerMode(options, true);
-    const {expectedSha256, trusted = false, checkedRecursionV1 = false} = options;
+    const {expectedSha256, trusted = false, checkedRecursionV1 = false,
+      onTerminalControl} = options;
     if(typeof checkedRecursionV1!=='boolean') throw TypeError('invalid checked recursion ABI selector');
+    if (onTerminalControl !== undefined && typeof onTerminalControl !== 'function')
+      throw new TypeError('terminal CONTROL observer must be a host callback');
     if (this.#closed) throw Error('actor pool retired');
     // Do not place untrusted or noncooperating code alongside other actors.
     if (trusted !== true) throw Error('pooled WASM actors require trusted guest admission');
@@ -351,12 +413,15 @@ export class PooledWasmActors {
     // No await between selection and insertion: concurrent spawn cannot reuse it.
     const carrier = this.#isolation === 'dedicated'
       ? live.find(c => ![...this.#actors.values()].some(actor => actor.carrier === c))
-      : live[this.#nextId % live.length];
+      : live[this.#spawned % live.length];
     if (!carrier) throw Error('no isolated actor carrier available');
-    const id = ++this.#nextId;
+    const id = this.#nextId.issue();
+    if (id === null) throw Error('actor identity exhausted');
+    ++this.#spawned;
     const incarnation = randomBytes(16).toString('hex');
     const actor = {id, incarnation, carrier, checkedRecursionV1, phase: 'starting', queue: [],
-      pending: new Set(), outstanding: 0, queued: false, stopPromise: null};
+      pending: new Set(), outstanding: 0, queued: false, stopPromise: null,
+      onTerminalControl};
     this.#actors.set(id, actor);
     await this.#enqueue(actor, 'init', {bytes: snapshot});
     // Opaque, host-minted handle; no actor can access another actor's memory.
