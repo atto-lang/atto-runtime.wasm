@@ -3,7 +3,7 @@ import { Worker } from 'node:worker_threads';
 import { constants, writeSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { compile } from './compile.mjs';
+import { compilePlan } from './compile.mjs';
 import { ActorSpawnQuotaGate } from '../../src/actor-spawn-quota-gate.mjs';
 import { RetirementMailbox } from '../../src/actor-retirement-mailbox-v1.mjs';
 import { encode } from '../../src/actor-adt-data-wire-v1.mjs';
@@ -68,7 +68,8 @@ async function retire(child, gate) {
 // One statically selected workers scope. Every reservation enters the
 // cleanup list before constructing the corresponding Worker.
 export async function run(source, write, trace, gate = quota(8), signal) {
-  const module = new WebAssembly.Module(compile(source));
+  const {bytes, inputs} = compilePlan(source);
+  const module = new WebAssembly.Module(bytes);
   const main = new WebAssembly.Instance(module).exports;
   const mode = main.serial() ? 'Serial' : 'Concurrent';
   const children = [];
@@ -86,11 +87,15 @@ export async function run(source, write, trace, gate = quota(8), signal) {
       trace('ready ' + mode);
     }
     let value = main.input();
-    for (const child of children) {
+    const turns = inputs?.length ?? children.length;
+    for (let index = 0; index < turns; ++index) {
+      const child = children[inputs ? 0 : index];
+      const last = !inputs || index === turns - 1;
+      if (inputs) value = inputs[index];
       signal?.throwIfAborted();
       const {box, thread, permit} = child;
       box.commit(box.reserve(encode({kind:'ok', value})));
-      box.close();
+      if (last) box.close();
       trace('sent');
       child.receive = gate.tryEnterReceive(permit);
       if (!child.receive) throw Error('E_FENCED');
@@ -98,14 +103,21 @@ export async function run(source, write, trace, gate = quota(8), signal) {
       if (event.kind !== 'message') throw Error('E_MAILBOX');
       child.handler = event.handler;
       signal?.throwIfAborted();
-      thread.worker.postMessage({owner:permit.generation, mail:event.value.value});
+      thread.worker.postMessage({last, index, owner:permit.generation, mail:event.value.value});
       const result = await thread.next();
-      if (typeof result.reply !== 'bigint' || await thread.exited !== 0) throw Error('E_REPLY');
+      if (result.index !== index || typeof result.reply !== 'bigint' || (last && await thread.exited !== 0)) throw Error('E_REPLY');
       value = result.reply;
+      if (inputs || index === turns - 1) {
+        signal?.throwIfAborted();
+        await write(String(value));
+        trace('output');
+        signal?.throwIfAborted();
+      }
+      box.finishHandler(child.handler);
+      child.handler = null;
+      gate.finishReceive(child.receive);
+      child.receive = null;
     }
-    signal?.throwIfAborted();
-    await write(String(value));
-    trace('output');
   } finally {
     const results = await Promise.allSettled(children.map(child => retire(child, gate)));
     const failed = results.find(result => result.status === 'rejected');
