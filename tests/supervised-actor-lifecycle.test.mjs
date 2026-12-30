@@ -54,3 +54,29 @@ test('no fallback for orphaned, malformed, unbound or overflowing stages', () =>
     pair.replace('intermediate.value','result.value'),pair.replace('28','9223372036854775800')
   ]) assert.throws(()=>compile(bad),/E_/);
 });
+
+test('private counter state survives turns and overflow leaves it unchanged', () => {
+  const module = new WebAssembly.Module(compile(source('counter')));
+  const a = new WebAssembly.Instance(module).exports;
+  const b = new WebAssembly.Instance(module).exports;
+  assert.equal(a.receive(4n),7n);
+  assert.throws(()=>a.receive((1n<<63n)-1n),WebAssembly.RuntimeError);
+  assert.equal(a.receive(35n),42n);
+  assert.equal(b.receive(0n),3n);
+});
+
+test('pending output holds the reservation across overload and cancellation', async () => {
+  const gate = quota(1), controller = new AbortController(), events = [];
+  await assert.rejects(run(source('counter'),async value=>{
+    assert.equal(value,'7');
+    await assert.rejects(run(ordinary,assert.fail,assert.fail,gate),/E_SPAWN_QUOTA/);
+    controller.abort(Error('cancel'));
+    assert.equal(gate.usage[3],1n);
+  }, e=>events.push(e),gate,controller.signal),/cancel/);
+  assert.deepEqual(events,['ready Serial','sent','output']);
+  assert.deepEqual(gate.usage,zero);
+  const values = [];
+  await run(source('counter'),v=>values.push(v),()=>{},gate);
+  assert.deepEqual(values,['7','42']);
+  assert.deepEqual(gate.usage,zero);
+});
