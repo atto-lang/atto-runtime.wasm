@@ -1,0 +1,26 @@
+name: Theatre settled publication Wasm (HOST ONLY)
+on:
+  pull_request:
+    paths: ['verification/theatre-transaction-binding-v1/settled_publication.c','verification/theatre-transaction-binding-v1/test_settled_publication.mjs','.github/workflows/theatre-settled-publication.yml']
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact head and Wasm publication
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          cd verification/theatre-transaction-binding-v1
+          for opt in 0 3; do
+            clang --target=wasm32 -std=c17 -Wall -Wextra -Werror -O"$opt" -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--export=settled_input -Wl,--export=settled_output -Wl,--export=settlement -Wl,--export=publication -Wl,--export=reservation_message -Wl,--export-memory settled_publication.c -o "$RUNNER_TEMP/settled.wasm"
+            node test_settled_publication.mjs "$RUNNER_TEMP/settled.wasm"
+          done
