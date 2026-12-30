@@ -1,6 +1,6 @@
 # Backend-owned Atto library policy slice
 
-This repository (atto-source.wasm) owns its own native `.atto` source.
+This repository (atto-runtime.wasm) owns its own native `.atto` source.
 No dependency on `atto-common-source` is required to build these modules,
 and no byte-for-byte source identity with other compilers is mandated.
 
