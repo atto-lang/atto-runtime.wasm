@@ -11,7 +11,10 @@ export const MAX_TENANT_MEMORY=16*1024*1024;
 function execution(guest){
   if(typeof guest?.instantiate!=='function'||!Array.isArray(guest.actorNames)||guest.actorNames.length>256)
     throw Error('E_ABI: canonical guest factory required');
-  const actors=[],memories=new Set();
+  const limit=guest.restartLimit??0;
+  if(!Number.isInteger(limit)||limit<0||limit>128)throw Error('E_ACTOR: invalid restart limit');
+  const actors=[],memories=new Set(),seen=new WeakSet();
+  let restarts=0,snapshotBytes=0,peakSnapshotBytes=0;
   let phase='initializing',active=null,activeActor=null,stdout='',truncated=false;
   let memoryBytes=0,instanceBytes=0,pending=0,cursor=0,turns=0,value;
   const open=()=>{if(phase==='closed')throw Error('E_TENANT_CLOSED: execution finished');};
@@ -23,14 +26,19 @@ function execution(guest){
     stdout+=text.slice(0,cut);truncated=true;
   }
   function instance(inActor){
-    if(inActor&&memoryBytes+instanceBytes>MAX_TENANT_MEMORY)
+    if(inActor&&memoryBytes+snapshotBytes+instanceBytes>MAX_TENANT_MEMORY)
       throw Error('E_TENANT_MEMORY: aggregate guest memory limit');
     let e;
     function spawn(type,inputs){
         open();if(inActor||phase!=='main')throw Error('E_ACTOR: spawn unavailable in this turn');
         if(!Number.isInteger(type)||type<0||type>=guest.actorNames.length)throw Error('E_ACTOR: unknown actor type');
         if(actors.length>=MAX_TENANT_ACTORS)throw Error('E_ACTOR_LIMIT: at most 16 actors per tenant run');
-        const actor={ref:actors.length,type,e:instance(true),mail:[],next:0};
+        const snapshot=limit&&inputs.length?Object.freeze(inputs.slice()):null;
+        if(snapshot){
+          snapshotBytes+=8*snapshot.length;
+          peakSnapshotBytes=Math.max(peakSnapshotBytes,snapshotBytes);
+        }
+        const actor={ref:actors.length,type,e:instance(true),mail:[],next:0,seq:0n,snapshot,restarts:0};
         activeActor=actor;active=actor.e;
         if(inputs.length && actor.e.actor_init.length!==1+inputs.length)throw Error('E_ACTOR: startup arity');
         try {actor.e.actor_init(type,...inputs);}
@@ -67,12 +75,12 @@ function execution(guest){
       throw Error('E_ABI: actor exports/private memory required');
     if(e.memory){
       const memory=e.memory,buffer=memory.buffer;
-      if(!(memory instanceof WebAssembly.Memory)||(typeof SharedArrayBuffer==='function'&&buffer instanceof SharedArrayBuffer)||memories.has(buffer))
+      if(!(memory instanceof WebAssembly.Memory)||(typeof SharedArrayBuffer==='function'&&buffer instanceof SharedArrayBuffer)||seen.has(buffer))
         throw Error('E_MEMORY: expected private per-instance wasm32 memory');
       const bytes=buffer.byteLength;
-      if(bytes>1024*1024||(inActor&&bytes!==instanceBytes)||memoryBytes+bytes>MAX_TENANT_MEMORY)
+      if(bytes>1024*1024||(inActor&&bytes!==instanceBytes)||memoryBytes+snapshotBytes+bytes>MAX_TENANT_MEMORY)
         throw Error('E_TENANT_MEMORY: invalid or excessive guest memory');
-      memories.add(buffer);memoryBytes+=bytes;
+      seen.add(buffer);memories.add(buffer);memoryBytes+=bytes;
       if(!inActor)instanceBytes=bytes;
     }
     return e;
@@ -88,13 +96,27 @@ function execution(guest){
         const a=actors[cursor];cursor=(cursor+1)%actors.length;
         if(a.next===a.mail.length)continue;
         activeActor=a;active=a.e;
-        const sequence=a.next;a.e.actor_receive(a.type,a.mail[sequence],BigInt(sequence));
+        const sequence=a.next;
+        try {a.e.actor_receive(a.type,a.mail[sequence],a.seq++);}
+        catch(error){
+          if(!a.snapshot||a.restarts>=limit||!(error instanceof WebAssembly.RuntimeError)||
+             a.e.panic_code?.value!==1)throw error;
+          // Keep the logical queue. Never retry the faulting DATA or startup.
+          if(!memories.delete(a.e.memory.buffer))throw Error('E_MEMORY: changed guest memory');
+          memoryBytes-=instanceBytes;
+          a.e=active=null;
+          a.e=active=instance(true);
+          a.e.actor_init(a.type,...a.snapshot);
+          a.seq=0n;a.restarts++;restarts++;
+          if(a.restarts===limit){snapshotBytes-=8*a.snapshot.length;a.snapshot=null;}
+        }
         a.mail[sequence]=null;a.next++;pending--;turns++;return;
       }
       if(pending)throw Error('E_SCHEDULER: inconsistent mailbox accounting');
     },
     result(error=null){
       const base={stdout,truncated,actors:actors.length,privateMemories:memories.size,tenantMemoryBytes:memoryBytes,turns};
+      if(limit)Object.assign(base,{restarts,snapshotBytes,peakSnapshotBytes});
       if(!error)return {ok:true,value:value.toString(),...base};
       const code=active?.panic_code?.value;
       let message=code===1?'E_PANIC: integer overflow':code===3?'E_PANIC: object heap exhausted':
@@ -102,7 +124,7 @@ function execution(guest){
       if(activeActor)message+=' in actor '+guest.actorNames[activeActor.type]+'#'+activeActor.ref;
       return {ok:false,message,...base};
     },
-    close(){phase='closed';for(const a of actors)a.mail.length=0;actors.length=0;memories.clear();active=null;activeActor=null;}
+    close(){phase='closed';for(const a of actors){a.mail.length=0;a.snapshot=null;}snapshotBytes=0;actors.length=0;memories.clear();active=null;activeActor=null;}
   };
 }
 /** Synchronous compatibility harness; real tenant Workers use runTenantGuest. */
