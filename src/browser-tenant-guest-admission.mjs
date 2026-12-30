@@ -8,7 +8,7 @@ export const SCHEMA = 'atto.browser.wasm-guest.v1';
 export const PROTOCOL = 'atto.browser.tenants.v1';
 export const MAX_WASM_BYTES = MAX_BYTES;
 export const ALLOWED_ATTO_IMPORTS = Object.freeze([
-  'print_i64','print_bool','print_str','print_newline','print_f64','actor_spawn','actor_send'
+  'print_i64','print_bool','print_str','print_newline','print_f64','actor_spawn','actor_spawn_init','actor_send'
 ]);
 export function admit_browser_guest(input) {
   // Snapshot with native buffer slots: no user getters, proxies, or shared
@@ -43,6 +43,17 @@ export function admit_browser_guest(input) {
   if (actors !== (types.length>0)) throw new Error('E_WASM_ACTORS');
   if (pages>0 && !exports.some(x=>x.name==='memory' && x.kind==='memory')) throw new Error('E_WASM_MEMORY_EXPORT');
   if (actors && !pages) throw new Error('E_WASM_ACTOR_MEMORY');
+  const startup=imports.findIndex(x=>x.name==='actor_spawn_init');
+  let arity=1;
+  if(startup>=0){
+    if(!actors || types.length!==1 || imports.some((x,i)=>x.name==='actor_spawn' ||
+        (x.name==='actor_spawn_init' && i!==startup)))throw Error('E_WASM_ACTOR_SIGNATURE');
+    const spawn=coreFunctionSignature(owned,null,startup);
+    if(!spawn || spawn.results.length!==1 || spawn.results[0]!==0x7f ||
+        spawn.params.length<2 || spawn.params.length>33 || spawn.params[0]!==0x7f ||
+        spawn.params.slice(1).some(t=>t!==0x7e))throw Error('E_WASM_ACTOR_SIGNATURE');
+    arity=spawn.params.length;
+  }
   if (actors) {
     // Exported Wasm function.length checks count, not i32/i64 parameter types
     // or the void result contract. Confirm exact actor ABI before instantiation.
@@ -51,7 +62,7 @@ export function admit_browser_guest(input) {
     const signature=(s,params)=>!!s && s.results.length===0 &&
       s.params.length===params.length &&
       params.every((type,i)=>s.params[i]===type);
-    if(!signature(init,[0x7f]) || !signature(receive,[0x7f,0x7e,0x7e]))
+    if(!signature(init,[0x7f,...Array(arity-1).fill(0x7e)]) || !signature(receive,[0x7f,0x7e,0x7e]))
       throw new Error('E_WASM_ACTOR_SIGNATURE');
   }
   // The v1 profile rejects start sections and non-function imports, so
@@ -60,7 +71,7 @@ export function admit_browser_guest(input) {
   const host=Object.fromEntries(imports.map(x=>[x.name,()=>0]));
   const instance=new WebAssembly.Instance(module,{atto:host});
   if (instance.exports.main.length!==0)throw new Error('E_WASM_MAIN_SIGNATURE');
-  if (actors && (instance.exports.actor_init.length!==1 ||
+  if (actors && (instance.exports.actor_init.length!==arity ||
                  instance.exports.actor_receive.length!==3))
     throw new Error('E_WASM_ACTOR_SIGNATURE');
   return {bytes:owned,module,imports:imports.map(x=>x.module+'.'+x.name),actors,actor_names:types,memory_pages:pages};

@@ -3,7 +3,7 @@
  * Caller must first run WebAssembly.validate and enforce the appropriate
  * import allowlist. This reader supports function imports and plain types.
  */
-export function coreFunctionSignature(bytes,entry) {
+export function coreFunctionSignature(bytes,entry,importIndex=undefined) {
   let at=8;
   const u32=end=>{
     let value=0;
@@ -72,6 +72,7 @@ export function coreFunctionSignature(bytes,entry) {
     }
     at=end;
   }
+  if(importIndex!==undefined)return typeSignatures[importedFunctionTypes[importIndex]] ?? null;
   const allFunctionTypes=importedFunctionTypes.concat(functionTypes);
   return typeSignatures[allFunctionTypes[exportedFunctionIndex]] ?? null;
 }

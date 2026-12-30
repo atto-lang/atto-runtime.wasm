@@ -26,6 +26,18 @@ function execution(guest){
     if(inActor&&memoryBytes+instanceBytes>MAX_TENANT_MEMORY)
       throw Error('E_TENANT_MEMORY: aggregate guest memory limit');
     let e;
+    function spawn(type,inputs){
+        open();if(inActor||phase!=='main')throw Error('E_ACTOR: spawn unavailable in this turn');
+        if(!Number.isInteger(type)||type<0||type>=guest.actorNames.length)throw Error('E_ACTOR: unknown actor type');
+        if(actors.length>=MAX_TENANT_ACTORS)throw Error('E_ACTOR_LIMIT: at most 16 actors per tenant run');
+        const actor={ref:actors.length,type,e:instance(true),mail:[],next:0};
+        activeActor=actor;active=actor.e;
+        if(inputs.length && actor.e.actor_init.length!==1+inputs.length)throw Error('E_ACTOR: startup arity');
+        try {actor.e.actor_init(type,...inputs);}
+        finally {inputs.fill(0n);}
+        activeActor=null;active=e;
+        actors.push(actor);return actor.ref;
+    }
     const atto=Object.freeze({
       print_i64:n=>write(String(n)),print_bool:n=>write(n?'true':'false'),
       print_newline:()=>write('\n'),
@@ -34,15 +46,11 @@ function execution(guest){
           throw Error('E_MEMORY: invalid print span');
         write(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(e.memory.buffer,ptr,len)));
       },
-      actor_spawn:type=>{
-        open();if(inActor||phase!=='main')throw Error('E_ACTOR: spawn unavailable in this turn');
-        if(!Number.isInteger(type)||type<0||type>=guest.actorNames.length)throw Error('E_ACTOR: unknown actor type');
-        if(actors.length>=MAX_TENANT_ACTORS)throw Error('E_ACTOR_LIMIT: at most 16 actors per tenant run');
-        const actor={ref:actors.length,type,e:instance(true),mail:[],next:0};
-        activeActor=actor;active=actor.e;
-        actor.e.actor_init(type);
-        activeActor=null;active=e;
-        actors.push(actor);return actor.ref;
+      actor_spawn:type=>spawn(type,[]),
+      actor_spawn_init:(type,...inputs)=>{
+        if(inputs.length<1 || inputs.length>32 || inputs.some(n=>typeof n!=='bigint'))
+          throw Error('E_ACTOR: invalid startup inputs');
+        return spawn(type,inputs);
       },
       actor_send:(ref,n)=>{
         open();if(inActor||phase!=='main')throw Error('E_ACTOR: send unavailable in this turn');
