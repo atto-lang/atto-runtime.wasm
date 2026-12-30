@@ -62,7 +62,7 @@ They are not compiler-linked Atto `Path`, `File`, `FileStream`,
 `OpenOptions`, `FsError`, `Result` or `susp` lowering. The API target
 lives at [atto-spec #117](https://github.com/atto-lang/atto-spec/pull/117).
 The independently owned `.atto` policy candidate lives in
-[Wasm source PR #270](https://github.com/atto-lang/atto-source.wasm/pull/270)
+[Wasm source PR #270](https://github.com/atto-lang/atto-runtime.wasm/pull/270)
 and **is on a separate branch** from this host adapter; neither makes
 `import * as fs from "std.fs";` executable yet.
 

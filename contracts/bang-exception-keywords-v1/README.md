@@ -34,7 +34,7 @@ Wasm host/worker integration must not synthesize guest exceptional control. Admi
 - Test exact contiguous spellings, space-separated `trap !`/etc., identifiers such as `trapped`, string/comment trivia, and inequality/ownership punctuation collisions.
 - Verify positive parse, negative type/effect diagnostics, `Result` capture identity, panic escalation and supervisor CONTROL routing **only** on backends that genuinely implement these semantics.
 - Separate lexer/parser tests, static source checks, host simulations, and actual AOT/Wasm guest execution. A missing or zero-step execution is **NOT_EXECUTED**, not a pass.
-- Before promotion or merge, reconcile overlapping in-flight feature work (notably `atto-source.rs` #327/#331, `atto-source.llvm` #75, `atto-source.net` #117, `atto-source.wasm` #51, `atto-source.java` #67), and obtain exact-head CI and required independent approvals.
+- Before promotion or merge, reconcile overlapping in-flight feature work (notably `atto-source.rs` #327/#331, `atto-source.llvm` #75, `atto-source.net` #117, `atto-runtime.wasm` #51, `atto-source.java` #67), and obtain exact-head CI and required independent approvals.
 
 ## Cross-compiler reconciliation (2026-11-20)
 
@@ -45,7 +45,7 @@ in a README:
 | Surface | Relevant current PR | Required evidence |
 | --- | --- | --- |
 | Rust source/wasm32 | [atto-source.rs #449](https://github.com/atto-lang/atto-source.rs/pull/449), [#331](https://github.com/atto-lang/atto-source.rs/pull/331) | bang lexer adjacency, typed Error and Result, actual compiled guest |
-| Wasm scalar integration | [atto-source.wasm #51](https://github.com/atto-lang/atto-source.wasm/pull/51) | independently pinned Rust compiler plus compiled Wasm Result guest |
+| Wasm scalar integration | [atto-runtime.wasm #51](https://github.com/atto-lang/atto-runtime.wasm/pull/51) | independently pinned Rust compiler plus compiled Wasm Result guest |
 | .NET | [atto-source.net #117](https://github.com/atto-lang/atto-source.net/pull/117) | real CIL/NativeAOT Result guest rather than IR-only simulation |
 | JS source | [atto-source.js #97](https://github.com/atto-lang/atto-source.js/pull/97) | unsupported effects rejected before ESM publication |
 | Forge | [atto-source.forge #183](https://github.com/atto-lang/atto-source.forge/pull/183) | unsupported Result/trap sources rejected before native object emission |
@@ -131,3 +131,12 @@ cases require a real independently reviewed compiler artifact from `.rs`.
 This draft has **no such approved artifact or executed guest receipt** so far.
 Do not transfer private compiler bytes to a new organization without
 destination-specific authorization.
+
+
+## Mandatory keyword separator (Atto-spec #244)
+
+The approved compiler-artifact gate also demands 80 compact-keyword rejections with `E_BANG_KEYWORD_WHITESPACE` and no published guest artifact. Valid examples use `trap! (expr)` and `copy!! value`. This is a real compiler-artifact requirement, not an independent Wasm frontend implementation or a passing evidence claim. The upstream Rust compiler must be updated and independently approved before this gate can qualify.
+
+### Separate candidate lexical gate
+
+`node scripts/verify-bang-separator-candidate.mjs <candidate-compiler.wasm> <expected-sha256>` exercises 80 real compiler-ABI rejections and verifies deterministic recovery with an executable scalar control. This is a separate candidate scope, **not** independent artifact approval, full exception/actor semantics, or a replacement for the unchanged approved-artifact gate. The compiler and runner must be exact-source authenticated and resource bounded by CI.
