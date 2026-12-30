@@ -222,26 +222,36 @@ export async function inspect_live(backend, number, expected_head, get = gh_json
   // GitHub's individual GETs are not an atomic snapshot. Fencing the
   // evidence at both ends prevents a changed PR, reviewer, or main state
   // from being mistaken for an exact-head admission result.
-  const [repoAfter, mainAfter, prAfter, reviewsAfter] = await Promise.all([
+  const [repoAfter, mainAfter, prAfter, reviewsAfter, runsAfter] = await Promise.all([
     get(prefix.slice(0, -1), token),
     get(prefix + 'branches/main', token),
     get(prefix + 'pulls/' + number, token),
     get(prefix + 'pulls/' + number + '/reviews?per_page=100', token),
+    get(prefix + 'actions/runs?head_sha=' + expected_head + '&event=pull_request&per_page=100', token),
   ]);
   const repoIdentity = r => [r?.id, r?.full_name, r?.private, r?.archived, r?.disabled];
   const mainIdentity = m => [m?.name, m?.protected, m?.commit?.sha];
   const prIdentity = p => [p?.number, p?.state, p?.draft, p?.mergeable,
     p?.base?.ref, p?.base?.sha, p?.base?.repo?.id, p?.head?.sha,
     p?.head?.repo?.id, p?.user?.login];
-  const reviewIdentity = rs => rs.map(r => [r?.id, r?.user?.login,
+  // Page order is not evidence, so compare reviews and runs as sets.
+  const canonical = (items, project) => items.map(x => JSON.stringify(project(x))).sort();
+  const reviewIdentity = rs => canonical(rs, r => [r?.id, r?.user?.login,
     r?.state, r?.commit_id, r?.submitted_at]);
+  // A newer run attempt or an added run invalidates the jobs read above.
+  const runIdentity = page => [page.total_count, canonical(page.workflow_runs, r =>
+    [r?.id, r?.head_sha, r?.event, r?.status, r?.conclusion, r?.run_attempt,
+      r?.repository?.id, r?.head_repository?.id])];
   if (!SHA.test(main?.commit?.sha || '') || !SHA.test(pr?.base?.sha || '')
       || !Array.isArray(reviewsAfter) || reviewsAfter.length >= 100
+      || !Array.isArray(runsAfter?.workflow_runs)
       || JSON.stringify(repoIdentity(repo)) !== JSON.stringify(repoIdentity(repoAfter))
       || JSON.stringify(mainIdentity(main)) !== JSON.stringify(mainIdentity(mainAfter))
       || JSON.stringify(prIdentity(pr)) !== JSON.stringify(prIdentity(prAfter))
-      || JSON.stringify(reviewIdentity(reviewPage)) !== JSON.stringify(reviewIdentity(reviewsAfter))) {
-    throw new Error('source PR, main, repository, or review drift during evidence capture');
+      || JSON.stringify(reviewIdentity(reviewPage)) !== JSON.stringify(reviewIdentity(reviewsAfter))
+      || JSON.stringify(runIdentity(runPage)) !== JSON.stringify(runIdentity(runsAfter))) {
+    throw new Error('MERGE_DIAGNOSTIC_UNVERIFIED: source PR, main, repository, review, or run '
+      + 'drift during evidence capture; GitHub evidence changed during collection');
   }
   return assess({repo: repoAfter, main: mainAfter, pr: prAfter,
     reviews: reviewsAfter, runs}, backend, number, expected_head);
