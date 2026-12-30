@@ -1,0 +1,27 @@
+name: Theatre signed host boundary
+on:
+  pull_request:
+    paths: ['verification/theatre-transaction-binding-v1/**','.github/workflows/theatre-signed-host-boundary.yml']
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact source and signed host witness
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          cd verification/theatre-transaction-binding-v1
+          for opt in 0 3; do
+            clang --target=wasm32 -std=c17 -Wall -Wextra -Werror -pedantic -O"$opt" -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--export=tx_input -Wl,--export=tx_evidence -Wl,--export=tx_output -Wl,--export=tx_plan -Wl,--export=tx_decision -Wl,--export=tx_complete -Wl,--export-memory transaction_binding.c -o "$RUNNER_TEMP/tx.wasm"
+            node test_wasm.mjs "$RUNNER_TEMP/tx.wasm"
+            node test_signed_wasm.mjs "$RUNNER_TEMP/tx.wasm"
+          done

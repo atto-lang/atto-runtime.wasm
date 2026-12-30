@@ -20,8 +20,10 @@ const name_ok = s => typeof s === 'string' && /^[\x20-\x7e]{1,180}$/.test(s)
   && s.trim() === s && !/\s{2,}/.test(s);
 const housekeeping = new Set(['set up job', 'complete job', 'initialize containers',
   'start containers', 'stop containers']);
+// Advisory step-name classification, not proof of executed compiler guest work.
+const setupOnly = /^(?:(?:run\s+)?actions\/(?:checkout|setup-[a-z0-9_-]+|cache|upload-artifact|download-artifact)(?:@|\/|$)|(?:run\s+)?(?:checkout|check out|setup|set up|cache|restore cache|save cache|upload artifacts?|download artifacts?|install dependencies|npm ci|npm install|pnpm install|yarn install|dotnet restore|cargo fetch)(?:[\s:_-]|$))/i;
 const meaningful = s => name_ok(s) && !housekeeping.has(s.toLowerCase())
-  && !/^(?:pre|post)(?:[\s:_-]|$)/i.test(s);
+  && !/^(?:pre|post)(?:[\s:_-]|$)/i.test(s) && !setupOnly.test(s);
 const own = (o, k) => o !== null && typeof o === 'object'
   && Object.prototype.hasOwnProperty.call(o, k);
 
@@ -217,44 +219,42 @@ export async function inspect_live(backend, number, expected_head, get = gh_json
         || page.total_count >= 100) throw new Error('incomplete job pagination');
     runs.push({run, jobs: page.jobs});
   }
-  const decision = assess({repo, main, pr, reviews: reviewPage, runs},
-    backend, number, expected_head);
-  if (decision.decision === 'BLOCKED') return decision;
-
-  // The first five GETs are concurrent and the jobs are read later. An old
-  // approval, moved head or a successful older run attempt can otherwise
-  // combine into an advisory-positive snapshot that never existed together.
-  // This is a bounded readback, NOT a transactional GitHub snapshot, required
-  // check enforcement, or an authorization to merge.
-  const evidenceIdentity = (r, m, p, reviews, page) => {
-    const canonical = (items, project) => Array.isArray(items)
-      ? items.map(project).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
-      : null;
-    return JSON.stringify({
-      repo: [r?.id, r?.full_name, r?.private, r?.archived, r?.disabled],
-      main: [m?.name, m?.protected, m?.commit?.sha],
-      pr: [p?.number, p?.state, p?.draft, p?.mergeable,
-        p?.base?.ref, p?.base?.sha, p?.base?.repo?.id,
-        p?.head?.sha, p?.head?.repo?.id, p?.user?.login],
-      reviews: canonical(reviews, x =>
-        [x?.id, x?.user?.login, x?.state, x?.commit_id, x?.submitted_at]),
-      runs: [page?.total_count, canonical(page?.workflow_runs, x =>
-        [x?.id, x?.head_sha, x?.event, x?.status, x?.conclusion,
-          x?.run_attempt, x?.repository?.id, x?.head_repository?.id])],
-    });
-  };
-  const initial = evidenceIdentity(repo, main, pr, reviewPage, runPage);
-  const [lastRepo, lastMain, lastPr, lastReviews, lastRuns] = await Promise.all([
-    get(prefix.slice(0, -1), token), get(prefix + 'branches/main', token),
+  // GitHub's individual GETs are not an atomic snapshot. Fencing the
+  // evidence at both ends prevents a changed PR, reviewer, or main state
+  // from being mistaken for an exact-head admission result.
+  const [repoAfter, mainAfter, prAfter, reviewsAfter, runsAfter] = await Promise.all([
+    get(prefix.slice(0, -1), token),
+    get(prefix + 'branches/main', token),
     get(prefix + 'pulls/' + number, token),
     get(prefix + 'pulls/' + number + '/reviews?per_page=100', token),
     get(prefix + 'actions/runs?head_sha=' + expected_head + '&event=pull_request&per_page=100', token),
   ]);
-  if (initial !== evidenceIdentity(lastRepo, lastMain, lastPr,
-      lastReviews, lastRuns)) {
-    throw new Error('MERGE_DIAGNOSTIC_UNVERIFIED: GitHub evidence changed during collection');
+  const repoIdentity = r => [r?.id, r?.full_name, r?.private, r?.archived, r?.disabled];
+  const mainIdentity = m => [m?.name, m?.protected, m?.commit?.sha];
+  const prIdentity = p => [p?.number, p?.state, p?.draft, p?.mergeable,
+    p?.base?.ref, p?.base?.sha, p?.base?.repo?.id, p?.head?.sha,
+    p?.head?.repo?.id, p?.user?.login];
+  // Page order is not evidence, so compare reviews and runs as sets.
+  const canonical = (items, project) => items.map(x => JSON.stringify(project(x))).sort();
+  const reviewIdentity = rs => canonical(rs, r => [r?.id, r?.user?.login,
+    r?.state, r?.commit_id, r?.submitted_at]);
+  // A newer run attempt or an added run invalidates the jobs read above.
+  const runIdentity = page => [page.total_count, canonical(page.workflow_runs, r =>
+    [r?.id, r?.head_sha, r?.event, r?.status, r?.conclusion, r?.run_attempt,
+      r?.repository?.id, r?.head_repository?.id])];
+  if (!SHA.test(main?.commit?.sha || '') || !SHA.test(pr?.base?.sha || '')
+      || !Array.isArray(reviewsAfter) || reviewsAfter.length >= 100
+      || !Array.isArray(runsAfter?.workflow_runs)
+      || JSON.stringify(repoIdentity(repo)) !== JSON.stringify(repoIdentity(repoAfter))
+      || JSON.stringify(mainIdentity(main)) !== JSON.stringify(mainIdentity(mainAfter))
+      || JSON.stringify(prIdentity(pr)) !== JSON.stringify(prIdentity(prAfter))
+      || JSON.stringify(reviewIdentity(reviewPage)) !== JSON.stringify(reviewIdentity(reviewsAfter))
+      || JSON.stringify(runIdentity(runPage)) !== JSON.stringify(runIdentity(runsAfter))) {
+    throw new Error('MERGE_DIAGNOSTIC_UNVERIFIED: source PR, main, repository, review, or run '
+      + 'drift during evidence capture; GitHub evidence changed during collection');
   }
-  return decision;
+  return assess({repo: repoAfter, main: mainAfter, pr: prAfter,
+    reviews: reviewsAfter, runs}, backend, number, expected_head);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

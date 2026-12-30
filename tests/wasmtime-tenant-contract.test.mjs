@@ -37,16 +37,62 @@ test("tenant handles require private identity and generation fencing", () => {
   assert.match(tenant, /tenant\.phase != Phase::Quiescing/);
 });
 
-test("all post-admission execution errors reach Store retirement", () => {
+function assertRetirementContract(src) {
+  const invoke = src.slice(src.indexOf("pub fn invoke("), src.indexOf("// Trusted host broker only:"));
+  const finish = invoke.indexOf("})();");
+  assert.ok(finish >= 0);
+  // Failure closes admission first. Removal must be nested inside the drain
+  // guard, not merely appear somewhere later in the error branch.
+  assert.match(invoke.slice(finish), /\}\)\(\);\s*(?:(?:\/\/[^\n]*)\s*)*if outcome\.is_err\(\)\s*\{\s*tenant\.durable\.quiesce\(\);\s*tenant\.phase = Phase::Quiescing;\s*if tenant\.ownership_drained\(\)\s*\{\s*self\.tenants\.remove\(&handle\.id\);\s*\}\s*\}\s*outcome\s*\}\s*$/);
+  const drain = src.slice(src.indexOf("fn ownership_drained("), src.indexOf("pub struct TenantRegistry"));
+  assert.match(drain, /#\[cfg\(unix\)\]\s*if self\.pending_read\.is_some\(\)\s*\{\s*return false;\s*\}\s*self\.durable\.drained\(\) && self\.completions\.is_empty\(\)/);
+  const destroy = src.slice(src.indexOf("pub fn destroy("), src.indexOf("// Debug smoke only:"));
+  assert.match(destroy, /if tenant\.phase != Phase::Quiescing\s*\{\s*return Err\([^;]+;\s*\}\s*if !tenant\.ownership_drained\(\)\s*\{\s*return Err\([^;]+;\s*\}(?:\s*\/\/[^\n]*)*\s*self\.tenants\.remove\(&handle\.id\);/);
+}
+
+test("retirement contract rejects premature destruction and incomplete drain predicates", () => {
+  assertRetirementContract(tenant);
+  const mutants = [
+    ["if tenant.ownership_drained() {", "if true {"],
+    ["tenant.durable.quiesce();", "/* omitted queue closure */"],
+    ["tenant.phase = Phase::Quiescing;", "/* omitted phase closure */"],
+    ["self.durable.drained() && self.completions.is_empty()", "self.durable.drained() || self.completions.is_empty()"],
+    ["if self.pending_read.is_some() { return false; }", "if false { return false; }"],
+    ["if !tenant.ownership_drained() {", "if false {"]
+  ];
+  for (const [from, to] of mutants) {
+    assert.ok(tenant.includes(from), "missing mutation anchor: " + from);
+    assert.throws(() => assertRetirementContract(tenant.replace(from, to)), assert.AssertionError);
+  }
+});
+
+test("all post-admission execution errors close admission and retire only when drained", () => {
   const start = tenant.indexOf("pub fn invoke(");
   const end = tenant.indexOf("pub fn begin_shutdown(", start);
   assert.ok(start >= 0 && end > start);
   const invoke = tenant.slice(start, end);
   assert.match(invoke, /let outcome = \(\|\| -> Result<i64, Failure> \{/);
-  assert.match(invoke, /tenant\.store\.set_fuel\(fuel\)\?;/);
-  assert.match(invoke, /\.get_typed_func::<\(\), i64>/);
-  assert.match(invoke, /Ok\(main\.call\(&mut tenant\.store, \(\)\)\?\)/);
-  assert.match(invoke, /if outcome\.is_err\(\)\s*\{\s*self\.tenants\.remove\(&handle\.id\)/);
+  const begin = invoke.indexOf("let outcome =");
+  const finish = invoke.indexOf("})();", begin);
+  const retirement = invoke.indexOf("if outcome.is_err()", finish);
+  assert.ok(begin >= 0 && finish > begin && retirement > finish);
+  const checked = invoke.slice(begin, finish);
+  const stages = [
+    /let granted = admitted_call_fuel\(tenant\.remaining_fuel, fuel\)\?;/,
+    /tenant\.store\.set_fuel\(granted\)\?;/,
+    /\.get_typed_func::<\(\), i64>\(&mut tenant\.store, "main"\)\?;/,
+    /let output = main\.call\(&mut tenant\.store, \(\)\)\?;/,
+    /let unused = tenant\.store\.get_fuel\(\)\?;/,
+    /debit_used_fuel\(&mut tenant\.remaining_fuel, granted, unused\)\?;/,
+    /Ok\(output\)/
+  ];
+  let prior = -1;
+  for (const stage of stages) {
+    const position = checked.search(stage);
+    assert.ok(position > prior, "missing or misordered fallible step: " + stage);
+    prior = position;
+  }
+  assertRetirementContract(tenant);
   assert.ok(invoke.indexOf("let outcome =") < invoke.indexOf("if outcome.is_err()"));
   assert.match(invoke, /\n        outcome\n/);
 });

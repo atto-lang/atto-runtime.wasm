@@ -1,0 +1,27 @@
+{
+  "schema": "atto.wasm.dynamic-mul.local-controls.v1",
+  "date": "2026-12-13",
+  "tested_head": "79ef151a3e3522577b66226b529d65fa004b0356",
+  "classification": "HOST_CONTROLS_AND_INVENTORY_ONLY",
+  "source_blobs": {
+    "tests/dynamic-mul-bridge.mjs": "6825c07b08e35005fa38fb0ce1243d44f8417811",
+    "tests/dynamic-mul-bridge-controls.mjs": "388ae777b37fce809a6a336b01373b92ceb1a045"
+  },
+  "toolchain": "Node v22.16.0",
+  "runs": [
+    {
+      "command": "node dynamic-mul-bridge.mjs --inventory",
+      "exit": 0,
+      "stdout": "WASM_DYNAMIC_MUL_INVENTORY cases=169 values=99 overflows=70 compiler=NOT_EXECUTED"
+    },
+    {
+      "command": "node dynamic-mul-bridge-controls.mjs",
+      "exit": 0,
+      "stdout": "HOST_CONTROL_ONLY: 3 positive, 11 negative controls passed"
+    }
+  ],
+  "method": "Connector text reconstructed in sandbox; exact Git blob IDs verified using git hash-object before execution.",
+  "actual_compiler_executed": false,
+  "compiler_generated_guest_cases": 0,
+  "limitations": "Host controls execute handwritten Wasm modules, not compiler output. LLVM dependency build and production bridge execution remain required. No CI pass claimed."
+}
