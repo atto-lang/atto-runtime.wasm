@@ -6,7 +6,7 @@
 
 This increment extends the current draft Wasm #424 → #420 → #417 → #415, and needs an independently verified real native LLVM compiler from draft LLVM #1551 → #1546.
 
-`src/supervised-pooled-actor.mjs` exports `SupervisedPooledActor`, a stable **host-owned supervisor authority**, with ephemeral generation-scoped `current()` handles. Only a Worker receipt validated by `PooledWasmActors.#onMessage` can cause a restart. No guest closures, functions or lexical variables cross Wasm channels; the supervisor callback remains exclusively host-local.
+`src/supervised-pooled-actor.mjs` exports `SupervisedPooledActor`, a stable **host-owned supervisor authority**, with ephemeral generation-scoped `current()` handles. Actors that use the checked recursion ABI must be started with `checkedRecursionV1: true`; the host never infers it from exports. Only a Worker receipt validated by `PooledWasmActors.#onMessage` can cause a restart. No guest closures, functions or lexical variables cross Wasm channels; the supervisor callback remains exclusively host-local.
 
 ## Authoritative terminal CONTROL
 

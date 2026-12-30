@@ -24,6 +24,7 @@ export class SupervisedPooledActor {
   #bytes;
   #digest;
   #maxRestarts;
+  #checkedRecursionV1;
   #onControl;
   #generation = 0;
   #restarts = 0;
@@ -38,7 +39,8 @@ export class SupervisedPooledActor {
   #closed = false;
   #closePromise = null;
 
-  constructor(pool, bytes, {expectedSha256, maxRestarts = 1, onControl} = {}) {
+  constructor(pool, bytes, {expectedSha256, maxRestarts = 1, onControl,
+    checkedRecursionV1 = false} = {}) {
     if (!(pool instanceof PooledWasmActors))
       throw new TypeError("a trusted PooledWasmActors carrier is required");
     if (typeof expectedSha256 !== "string" ||
@@ -49,6 +51,8 @@ export class SupervisedPooledActor {
       throw new RangeError("supervisor restart budget must be 0..4");
     if (onControl !== undefined && typeof onControl !== "function")
       throw new TypeError("supervisor CONTROL observer must be a host callback");
+    if (typeof checkedRecursionV1 !== "boolean")
+      throw new TypeError("invalid checked recursion ABI selector");
     const owned = snapshotGuestBytes(bytes, 1024 * 1024);
     if (sha256(owned) !== expectedSha256)
       throw Error("supervisor actor artifact digest mismatch");
@@ -56,6 +60,7 @@ export class SupervisedPooledActor {
     this.#bytes = owned;
     this.#digest = expectedSha256;
     this.#maxRestarts = maxRestarts;
+    this.#checkedRecursionV1 = checkedRecursionV1;
     this.#onControl = onControl;
   }
 
@@ -219,6 +224,7 @@ export class SupervisedPooledActor {
     const raw = await this.#pool.spawn(this.#bytes, {
       trusted: true,
       expectedSha256: this.#digest,
+      checkedRecursionV1: this.#checkedRecursionV1,
       onTerminalControl: control => this.#terminal(control, candidate)
     });
     if (this.#closed) {

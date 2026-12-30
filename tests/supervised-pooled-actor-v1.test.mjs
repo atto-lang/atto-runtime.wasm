@@ -77,8 +77,8 @@ test("typed terminal CONTROL allows one restart; stale A denied, same-Worker B s
   const observed = [];
   let supervisor;
   try {
-    const b = await pool.spawn(bytes, {trusted: true, expectedSha256: digest(bytes)});
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    const b = await pool.spawn(bytes, {checkedRecursionV1: true, trusted: true, expectedSha256: digest(bytes)});
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes), maxRestarts: 1,
       onControl: receipt => observed.push(receipt)
     });
@@ -134,7 +134,7 @@ test("non-quota unreachable revokes generation but cannot authorize restart", {
   const seen = [];
   let supervisor;
   try {
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes), maxRestarts: 3,
       onControl: control => seen.push(control)
     });
@@ -165,7 +165,7 @@ test("explicit STOP racing with quota fault suppresses automatic restart", {
   const pool = new PooledWasmActors({workers: 1, maxActors: 2, timeoutMs: 5000});
   let supervisor;
   try {
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes), maxRestarts: 2
     });
     const old = supervisor.current();
@@ -194,8 +194,8 @@ test("supervisor close does not affect a sibling actor or permit stale handles",
   const pool = new PooledWasmActors({workers: 1, maxActors: 2});
   let supervisor;
   try {
-    const b = await pool.spawn(bytes, {trusted: true, expectedSha256: digest(bytes)});
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    const b = await pool.spawn(bytes, {checkedRecursionV1: true, trusted: true, expectedSha256: digest(bytes)});
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes), maxRestarts: 1
     });
     const old = supervisor.current();
@@ -231,7 +231,7 @@ test("supervisor denies invalid restart quotas, mutable artifact and callback ty
     assert.throws(() => new SupervisedPooledActor(pool, mutated, {
       expectedSha256: pinned
     }), /artifact digest mismatch/);
-    await assert.rejects(pool.spawn(bytes, {
+    await assert.rejects(pool.spawn(bytes, {checkedRecursionV1: true, 
       trusted: true, expectedSha256: digest(bytes), onTerminalControl: 123
     }), /terminal CONTROL observer/);
     assert.equal(pool.actorCount, 0);
@@ -284,10 +284,10 @@ test("real .atto compiler-backed actor supervisor CONTROL, restart and stale gen
   const seen=[];
   let controller;
   try {
-    const b = await pool.spawn(guest.wasm,{
+    const b = await pool.spawn(guest.wasm,{checkedRecursionV1: true, 
       trusted:true,expectedSha256:guest.provenance.wasmSha256
     });
-    controller=await SupervisedPooledActor.start(pool,guest.wasm,{
+    controller=await SupervisedPooledActor.start(pool,guest.wasm,{checkedRecursionV1: true, 
       expectedSha256:guest.provenance.wasmSha256,maxRestarts:1,
       onControl:record=>seen.push(record)
     });
@@ -360,7 +360,7 @@ test("forged typed CONTROL without retirement causes physical carrier exit, not 
   const controls = [];
   let supervisor;
   try {
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes), maxRestarts: 3,
       onControl: control => controls.push(control)
     });
@@ -412,7 +412,7 @@ test("manual STOP rejects all 64 bounded pending generation waiters without rest
   const pool = new PooledWasmActors({workers: 1, maxActors: 1});
   let supervisor;
   try {
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes), maxRestarts: 4
     });
     const handle = supervisor.current();
@@ -448,7 +448,7 @@ test("concurrent close calls share one physical retirement barrier and exact set
   const pool = new PooledWasmActors({workers: 1, maxActors: 1});
   let supervisor;
   try {
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes)
     });
     const old = supervisor.current();
@@ -479,7 +479,7 @@ test("failed STOP keeps a shared rejected close barrier and never reports retire
   const oldPost = Worker.prototype.postMessage;
   let supervisor;
   try {
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes)
     });
     const handle = supervisor.current();
@@ -534,7 +534,7 @@ test("invalid internal CONTROL must retain raw actor until an acknowledged STOP"
         stop: async () => {++stopCalls;}
       };
     };
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes)
     });
     const handle = supervisor.current();
@@ -565,7 +565,7 @@ test("abortable generation waiters free bounded slots and reject canceled ticket
   const pool = new PooledWasmActors({workers: 1, maxActors: 1});
   let supervisor;
   try {
-    supervisor = await SupervisedPooledActor.start(pool, bytes, {
+    supervisor = await SupervisedPooledActor.start(pool, bytes, {checkedRecursionV1: true, 
       expectedSha256: digest(bytes)
     });
     const generation = supervisor.current().generation;
@@ -606,7 +606,7 @@ test("retired actor slots can be reused without restoring old authority", {timeo
   let old;
   try {
     for (let i = 0; i < 128; i++) {
-      const actor = await pool.spawn(bytes, {trusted: true, expectedSha256: digest(bytes)});
+      const actor = await pool.spawn(bytes, {checkedRecursionV1: true, trusted: true, expectedSha256: digest(bytes)});
       assert.equal(pool.actorCount, 1);
       if (old) await assert.rejects(old.send(1n), /actor not accepting messages/);
       assert.equal(await actor.send(7n), 7n);
