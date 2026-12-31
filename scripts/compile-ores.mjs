@@ -128,19 +128,18 @@ export function rejectRetiredSourceOperators(sourceBytes,operatorProfile="legacy
  if(!["legacy","canonical-i64-v5"].includes(operatorProfile))
   throw Error("unknown source operator profile");
  const tokens=tupleV2Tokens(sourceBytes);
- const canonical=operatorProfile==="canonical-i64-v5";
  const raw=rejectBidirectionalSourceControls(sourceBytes);
  for(let i=0;i<tokens.length;i++){
   const token=tokens[i];
   if(token.id || (token.text!=="%" && token.text!=="^"))continue;
   const isDouble=token.text==="^" && tokens[i+1]?.text==="^" &&
     !tokens[i+1]?.id && tokens[i+1].offset===token.offset+1;
-  // Only the explicit canonical profile delegates adjacent binary XOR.
+  // Adjacent carets are the XOR operator, in every profile.
   // Reject triple carets and the unapproved compound spelling.
-  if(canonical && isDouble &&
+  if(isDouble &&
      !(tokens[i+2]?.offset===token.offset+2 &&
        ["^","="].includes(tokens[i+2]?.text))) { i++; continue; }
-  if(canonical && !isDouble && token.text==="^"){
+  if(!isDouble && token.text==="^"){
    const previous=tokens[i-1];
    // The tokenizer omits literals and comments. Inspect the raw gap so
    // a hidden literal cannot turn an infix caret into a statement boundary.
@@ -303,9 +302,11 @@ export function rejectUnsupportedCriticalSuspendsSource(sourceBytes){
  for(let i=0;i<tokens.length;i++){
   const x=tokens[i].text, next=tokens[i+1]?.text, prev=tokens[i-1]?.text;
   if(prev===".")continue;
-  const effect=effects.has(x);
-  if(x==="async"&&callables.has(next))throw Error("E_CALLABLE_MODIFIERS: async callable is removed; use suspends");
-  if((x==="critical"&&effects.has(next))||(effect&&next==="critical"))
+  // `async` before a callable is an alias of `susp`; elsewhere it starts a task.
+  const asyncCallable=j=>tokens[j]?.text==="async"&&
+    (callables.has(tokens[j+1]?.text)||(tokens[j+1]?.text==="critical"&&callables.has(tokens[j+2]?.text)));
+  const effect=effects.has(x)||asyncCallable(i);
+  if((x==="critical"&&(effects.has(next)||asyncCallable(i+1)))||(effect&&next==="critical"))
    throw Error("E_CALLABLE_MODIFIERS: critical suspends callable is forbidden");
   if(x==="critical"&&(callables.has(next)||["{","["].includes(next)||prev==="try"||(["pub","private"].includes(prev)&&tokens[i+2]?.text==="(")))
    throw Error("E_CRITICAL_UNSUPPORTED: scalar Wasm bridge has no scheduler-owned guard");

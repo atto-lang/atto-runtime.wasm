@@ -12,7 +12,7 @@ const bytes = source => new TextEncoder().encode(source);
 const bad = [
   ["modulo", "7 % 3", "%"],
   ["caret", "7 ^ 3", "^"],
-  ["double-caret", "7 ^^ 3", "^^"],
+  ["triple-caret", "7 ^^^ 3", "^^"],
   ["no-whitespace", "7%3", "%"],
   ["nested-expression", "(2 + 3) % (4 + 1)", "%"]
 ];
@@ -61,8 +61,9 @@ test("retired operators cannot invoke an older compiler or publish Wasm", async 
 });
 
 // Source-only preflight; compiler behavior still requires exact guest execution.
-test("canonical-i64-v5 delegates integer XOR and simple caret returns only",()=>{
- const gate=source=>rejectRetiredSourceOperators(bytes(source),"canonical-i64-v5");
+for(const profile of ["legacy","canonical-i64-v5"])
+ test(profile+" delegates XOR and simple caret returns only",()=>{
+ const gate=source=>rejectRetiredSourceOperators(bytes(source),profile);
  for(const source of ["pub fnc main():int{return 11^^4;}","pub fnc main():int{ ^ 42;}","pub fnc main():int{return (11 ^^ 4);}", "pub fnc main():int{return 7 /* ^^ */;}"])
   assert.doesNotThrow(()=>gate(source),source);
  for(const source of ["pub fnc main():int{return 7%3;}","pub fnc main():int{return 7 ^ 3;}","pub fnc main():int{return 7 ^ ^ 3;}","pub fnc main():int{return 7^^^3;}","pub fnc main():int{return 7^^=3;}",'pub fnc main():int{"hidden" ^ 42;}'])

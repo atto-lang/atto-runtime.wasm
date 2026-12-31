@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {mkdtemp, lstat, rm, writeFile} from "node:fs/promises";
+import {mkdtemp, lstat, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {isAbsolute, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {compileOresToWasm, readBoundedRegularFile} from "../scripts/compile-ores.mjs";
+import {cleanupRealCompilerWorkspace} from "../scripts/cleanup-real-compiler.mjs";
 import {readAtomicRelease} from "../scripts/atomic-release.mjs";
 import {runIsolatedCoreGuest} from "../src/isolated-runner.mjs";
 
@@ -54,7 +55,7 @@ const positives=Object.freeze([
   {name:"forty-one",replacement:"new Pair(41)",expected:124n}
 ]);
 const negatives=Object.freeze([
-  {name:"missing-new",replacement:"Pair(13)",diagnostic:/new|constructor|unknown function Pair|class.+call/i},
+  {name:"missing-new",replacement:"Pair(13)",diagnostic:/new|constructor|unknown function (?:Pair|or wrong call arity 'Pair')|class.+call/i},
   {name:"missing-arg",replacement:"new Pair()",diagnostic:/constructor|arity|argument/i},
   {name:"extra-arg",replacement:"new Pair(13, 2)",diagnostic:/constructor|arity|argument/i}
 ]);
@@ -148,5 +149,5 @@ test("real LLVM frontend emits new-only class constructor Wasm and rejects bad c
     }
     assert.equal(positives.length,4);
     assert.equal(negatives.length,3);
-  }finally{await rm(dir,{recursive:true,force:true})}
+  }finally{await cleanupRealCompilerWorkspace(dir)}
 });
