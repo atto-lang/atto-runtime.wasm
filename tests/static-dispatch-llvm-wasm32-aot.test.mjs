@@ -66,7 +66,7 @@ test("pinned LLVM-to-wasm32 class overload lowers to exact direct calls and exec
     assert.ok(accepted.stdout.startsWith("; ModuleID") ||
       accepted.stdout.includes("target triple"),"no compiler-emitted LLVM IR");
     const targets=directTargets(accepted.stdout);
-    for(const target of ["Box.read$arity0","Box.read$arity1"])
+    for(const target of ["Crate.read$arity0","Crate.read$arity1"])
       assert.ok(targets.has(target),"missing direct AOT target "+target);
     const wasmPath=join(dir,"class-overload-direct-42.wasm");
     const clang=process.env.CLANG||"/usr/bin/clang-19";
@@ -102,16 +102,16 @@ test("pinned LLVM-to-wasm32 class overload lowers to exact direct calls and exec
 });
 
 test("LLVM direct-target predicate rejects fabricated evidence and indirect calls",()=>{
-  const forged='; call i64 @"Box.read$arity0"(ptr %x)\n'+
-    'define i64 @"Box.read$arity1"(ptr %x){ ret i64 42 }';
+  const forged='; call i64 @"Crate.read$arity0"(ptr %x)\n'+
+    'define i64 @"Crate.read$arity1"(ptr %x){ ret i64 42 }';
   const targets=directTargets(forged);
   assert.equal(targets.size,0,"comment or declaration impersonated a direct call");
-  const valid=directTargets('%v = call i64 @"Box.read$arity0"(ptr %x)\n'+
-    '%w = invoke i64 @"Box.read$arity1"(ptr %x, i64 2) to label %ok unwind label %fail');
-  assert.ok(valid.has("Box.read$arity0"));
-  assert.ok(valid.has("Box.read$arity1"));
-  const lookalike=directTargets('%v = call i64 @"Box.read$arity01"(ptr %x)');
-  assert.equal(lookalike.has("Box.read$arity0"),false);
+  const valid=directTargets('%v = call i64 @"Crate.read$arity0"(ptr %x)\n'+
+    '%w = invoke i64 @"Crate.read$arity1"(ptr %x, i64 2) to label %ok unwind label %fail');
+  assert.ok(valid.has("Crate.read$arity0"));
+  assert.ok(valid.has("Crate.read$arity1"));
+  const lookalike=directTargets('%v = call i64 @"Crate.read$arity01"(ptr %x)');
+  assert.equal(lookalike.has("Crate.read$arity0"),false);
   assert.throws(()=>directTargets('%v = call i64 (ptr) %fp(ptr %x)'),
     /WASM_STATIC_AOT_INDIRECT_CALL/);
   for (const forgedCall of [

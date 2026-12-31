@@ -627,6 +627,8 @@ function run(command,args,{input,cwd}={}){
   failure.signal=output.signal;
   failure.stdout=output.stdout||"";
   failure.stderr=output.stderr||"";
+  failure.commandEvidence={command,status:output.status,signal:output.signal,
+   spawnError:output.error?.code??null,stdoutLength:(output.stdout||"").length};
   if(output.error){
    failure.code=output.error.code;
    failure.errno=output.error.errno;

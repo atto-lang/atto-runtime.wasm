@@ -95,7 +95,8 @@ test('real source value boundaries reject before publishing a Wasm artifact', {
     assert.deepEqual(await readFile(output + '.provenance.json'), provenance,
       'precedence compile replaced add provenance');
     const originalEntries = (await readdir(dir)).sort();
-    assert.equal(Object.keys(cases).length, 46);
+    // 20 + 10 + 10 + 6, less the one case both CPU/GPU contracts pin.
+    assert.equal(Object.keys(cases).length, 45);
     for (const [name, program] of Object.entries(cases)) {
       await writeFile(source, program);
       // Exercise both failure with no previous output and preservation of a
@@ -103,8 +104,10 @@ test('real source value boundaries reject before publishing a Wasm artifact', {
       for (const target of [join(dir, 'rejected.wasm'), output]) {
         await assert.rejects(
           compileOresToWasm({compiler, compilerSha256, source, output: target}),
-          error => /command failed/.test(error.message) &&
-            /oreslang-llvmc:/.test(error.message) &&
+          error => ((/command failed/.test(error.message) &&
+            /oreslang-llvmc:/.test(error.message)) ||
+            // The bridge refuses these before it starts the compiler.
+            /^(?:wasm inferred aggregate lowering unsupported at character \d+$|E_SUSPENDS_UNSUPPORTED: )/.test(error.message)) &&
             (!Object.hasOwn(borrowTaskCases, name) ||
               /native execution task lowering unsupported/.test(error.message)), name);
       }
