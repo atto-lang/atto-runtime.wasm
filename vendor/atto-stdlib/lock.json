@@ -1,8 +1,8 @@
 {
   "version": 1,
   "upstream": {
-    "commit": "4fe8b39ac7b869bc494abe04c073d22c512bb39e",
-    "tree": "4f6f6f9b4b9eb543a6339799f3c9a26218b086b4"
+    "commit": "f52d6a5dbbf2813046fe6df86324a36fbdd7def6",
+    "tree": "4e09bffb5c4f34c558caa6e2b3be2e5cc0ace302"
   },
   "units": [
     {
@@ -146,8 +146,8 @@
     {
       "source": "stdlib/core/net/tcp_policy.atto",
       "output": "stdlib/net/tcp_policy.atto",
-      "source_sha256": "0d419feb88f70b98d6d7704a82d982c32cdc8da47806d3c71d285a63aa535a3d",
-      "output_sha256": "0d419feb88f70b98d6d7704a82d982c32cdc8da47806d3c71d285a63aa535a3d"
+      "source_sha256": "bf20d1603dd6323a23ec911c5c7fa1ad25efee18f1126b7ab86ab5288a05cce0",
+      "output_sha256": "bf20d1603dd6323a23ec911c5c7fa1ad25efee18f1126b7ab86ab5288a05cce0"
     },
     {
       "source": "stdlib/core/net/udp.atto",
@@ -184,6 +184,12 @@
       "output": "stdlib/std/sync.atto",
       "source_sha256": "fc493009d644f986f2a2b2a9605304b078707a60dc1357163ebee086479630f1",
       "output_sha256": "fc493009d644f986f2a2b2a9605304b078707a60dc1357163ebee086479630f1"
+    },
+    {
+      "source": "stdlib/core/policy/telemetry.atto",
+      "output": "stdlib/std/telemetry.atto",
+      "source_sha256": "0f4289e0663e2af289e03a42dead61284d7c8c38e658f9701da9443c6ec33d69",
+      "output_sha256": "0f4289e0663e2af289e03a42dead61284d7c8c38e658f9701da9443c6ec33d69"
     },
     {
       "source": "stdlib/core/process_policy.atto",
