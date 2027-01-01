@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
-          test "$(git hash-object contracts/replay_stream_v1/replay_stream.atto)" = ec6927a7a76eab469908a033806e863416126fcd
+          test "$(git hash-object contracts/replay_stream_v1/replay_stream.atto)" = 86a042b83bf8897f506351c27515c6e4ddd41016
           test "$(git hash-object contracts/replay_stream_v1/ReplayWindowTransitions.smt2)" = 946b4ef3c6d2410c47010c6318a09c68df4544b0
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends z3
