@@ -17,9 +17,9 @@ export function isSignedI64OverflowDiagnostic(error) {
 }
 const PAIR=/^\s*(%[A-Za-z_.$][A-Za-z_0-9.$]*)\s*=\s*call\s+\{\s*i64\s*,\s*i1\s*\}\s+@llvm\.(sadd|ssub|smul)\.with\.overflow\.i64\s*\(/gm;
 const FLAG=/^\s*(%[A-Za-z_.$][A-Za-z_0-9.$]*)\s*=\s*extractvalue\s+\{\s*i64\s*,\s*i1\s*\}\s+(%[A-Za-z_.$][A-Za-z_0-9.$]*)\s*,\s*1\b/gm;
-const GUARD=/^\s*br\s+i1\s+(%[A-Za-z_.$][A-Za-z_0-9.$]*)\s*,\s*label\s+%(i64\.overflow\.trap(?:\.\d+)?)\s*,\s*label\s+%i64\.checked\.continue(?:\.\d+)?\b/gm;
+const GUARD=/^\s*br\s+i1\s+(%[A-Za-z_.$][A-Za-z_0-9.$]*)\s*,\s*label\s+%((?:i64\.overflow|add|sub|mul|neg)\.trap(?:\.\d+)?)\s*,\s*label\s+%(?:i64\.checked\.continue|(?:add|sub|mul|neg)\.ok)(?:\.\d+)?\b/gm;
 const TRAP=/\bcall\s+void\s+@llvm\.trap\s*\(\s*\)/g;
-const FAILURE=/^\s*(i64\.overflow\.trap(?:\.\d+)?):\s*(?:;[^\n]*)?\n\s*call\s+void\s+@llvm\.trap\s*\(\s*\)\s*\n\s*unreachable\b/gm;
+const FAILURE=/^\s*((?:i64\.overflow|add|sub|mul|neg)\.trap(?:\.\d+)?):\s*(?:;[^\n]*)?\n\s*call\s+void\s+@llvm\.trap\s*\(\s*\)\s*\n\s*unreachable\b/gm;
 
 
 // Explicitly limited two-i64 direct-return call profile. Validate every

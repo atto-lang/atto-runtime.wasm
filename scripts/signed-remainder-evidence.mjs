@@ -29,5 +29,5 @@ export function isExecutedWasmOverflowTrap(error) {
   // actual guest failures with this marker; deadline, worker death, bad ABI,
   // and missing source are never accepted as arithmetic traps.
   return typeof error?.message === "string" &&
-    /^guest rejected or failed: (?:unreachable|integer overflow)$/i.test(error.message);
+    /^guest rejected or failed: (?:wasm runtime trap: )?(?:unreachable|integer overflow)$/i.test(error.message);
 }

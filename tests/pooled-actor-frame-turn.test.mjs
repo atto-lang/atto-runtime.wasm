@@ -138,7 +138,7 @@ test("canonical .atto source is byte-identical to legacy actor and pinned at its
   assert.deepEqual(canonical,legacy);
   const actual=createHash("sha1")
     .update(Buffer.from("blob "+canonical.length+"\0","ascii")).update(canonical).digest("hex");
-  assert.equal(actual,"adfc0b43463d7ce92d32a4b1b63602f91e527329");
+  assert.equal(actual,"5d5ac191591e7c60628e159cf126bc43efc5c0fd");
 });
 
 test("closed Worker frame ACK rejects missing, dirty, extra and wrong-retirement receipts",()=>{

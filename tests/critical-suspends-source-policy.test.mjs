@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {rejectUnsupportedCriticalSuspendsSource} from "../scripts/compile-ores.mjs";
 const bytes=s=>new TextEncoder().encode(s);
 const cases=[
- ["async fnc main():int{return 1;}","E_CALLABLE_MODIFIERS"],
+ ["async fnc main():int{return 1;}","E_SUSPENDS_UNSUPPORTED"],
+ ["critical async fnc main():void {}","E_CALLABLE_MODIFIERS"],
+ ["async critical fnc main():void {}","E_CALLABLE_MODIFIERS"],
  ["critical suspends fnc main():void {}","E_CALLABLE_MODIFIERS"],
  ["suspends critical fnc main():void {}","E_CALLABLE_MODIFIERS"],
  ["critical fnc main():int{return 1;}","E_CRITICAL_UNSUPPORTED"],

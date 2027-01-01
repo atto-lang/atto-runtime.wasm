@@ -94,8 +94,8 @@ const CASES = Object.freeze([
   }
 ]);
 const fixtureRoot = fileURLToPath(new URL("./fixtures/boolean-v1/", import.meta.url));
-// Exact Git blob from LLVM b83f5402... / tree 26e85b25...
-const upstreamBoolReferenceGitBlob = "80056fbf9d67e3fb37a052652398c2dc3796540b";
+// Exact Git blob of tests/native_bool_types.py on LLVM main, 2026-12-31.
+const upstreamBoolReferenceGitBlob = "b6b40fdbde2a71cc85c668ed29d9811a46d4209f";
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const sha256 = b => createHash("sha256").update(b).digest("hex");
 const gitBlob = b => createHash("sha1")
@@ -313,7 +313,7 @@ test("real pinned LLVM-to-Wasm32 bool guest and type-rejection parity", {
       classification:"EXECUTED_WASM32_GUEST_AND_NATIVE_FRONTEND_REJECTIONS",
       wasm:{repository:"ores-truffle-oreslang/oreslang-source.wasm",
         head:expectedWasmHead,tree:wasmTree},
-      llvm:{repository:"ores-truffle-oreslang/oreslang-source.llvm",
+      llvm:{repository:"atto-lang/atto-source.llvm",
         sourceHeadMetadata:sourceSha,sourceTreeMetadata:sourceTree,
         compilerSha256:digest,referenceTestGitBlob:upstreamReferenceBlob},
       executedGuests:executed,nativeFrontendRejections:rejected,cases:caseEvidence,

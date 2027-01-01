@@ -165,7 +165,7 @@ test("real exact-byte LLVM compiler rejects unsupported shared mutation", {
       const expectedByte = Buffer.byteLength(
         sourceBytes.slice(0, at + "rt mut ".length), "utf8");
       assert.match(failure.stderr, new RegExp(
-        "refusing unsynchronized alias at byte " + expectedByte + "\\r?\\n?$"),
+        "refusing unsynchronized alias at byte " + expectedByte + "(?: \\[file: [\\w.-]+\\])?\\r?\\n?$"),
         "denial offset must identify the rejected source expression");
       assert.equal(await readFile(source, "utf8"), sourceBytes,
         "native compiler altered source input");

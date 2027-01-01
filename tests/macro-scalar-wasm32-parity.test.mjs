@@ -114,8 +114,8 @@ const fixtures=Object.freeze([
   }
 ]);
 const sourceDir=join(root,"tests","fixtures","macro-scalar-v1");
-const reviewedLlvmHead="b83f540269a256e549cc9160b6b43bf37d33fb0f";
-const reviewedLlvmTree="26e85b258061b206e4a145825df6dfe11065a499";
+const reviewedLlvmHead="aba64289daf8f2e987aaf82711b96bbad78000b6";
+const reviewedLlvmTree="86c176a4b33f0d3a20a9673d9b67341f9ea683ea";
 const sha256=bytes=>createHash("sha256").update(bytes).digest("hex");
 const blobSha=bytes=>createHash("sha1")
     .update(Buffer.from("blob "+bytes.length+"\0")).update(bytes).digest("hex");

@@ -1,10 +1,10 @@
 // LLVM-to-wasm32 class overloads: must resolve to two precompiled direct calls.
-define class Box as
+define class Crate as
   let int value=20;
   pub read():int{return self.value;}
   pub read(int n):int{return self.value+n;}
 end
 pub fnc main():int{
-  let Box b=new Box();
+  let Crate b=new Crate();
   return b.read()+b.read(2);
 }

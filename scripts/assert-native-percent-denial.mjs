@@ -9,7 +9,7 @@ import {readBoundedRegularFile} from './compile-ores.mjs';
 // staged binary in the caller's private mkdtemp workspace; never mutate the
 // compiler provided by the caller. Neither a crash nor a bridge exception
 // qualifies as language rejection.
-export async function assertNativeRemovedPercent({compiler,compilerSha256,source,work}) {
+export async function assertNativeRemovedPercent({compiler,compilerSha256,source,work,operator='%'}) {
   const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
   const {bytes}=await readBoundedRegularFile(compiler,256*1024*1024,'bounded compiler snapshot');
   assert.equal(hash(bytes),compilerSha256);
@@ -24,7 +24,9 @@ export async function assertNativeRemovedPercent({compiler,compilerSha256,source
   assert.equal(r.signal,null);
   assert.equal(r.status,1);
   assert.equal(r.stdout,'','rejected source emitted IR');
-  assert.match(r.stderr,/oreslang-llvmc:.*(?:'%' is reserved|noncanonical '%' source operator)/);
+  assert.ok(['%','^'].includes(operator));
+  assert.ok(r.stderr.startsWith('oreslang-llvmc: ') && (r.stderr.includes("'"+operator+"' is reserved") ||
+    r.stderr.includes("noncanonical '"+operator+"' source operator")),r.stderr);
   assert.doesNotMatch(r.stderr,/segmentation fault|internal compiler error|LLVM ERROR|core dumped/i);
   assert.deepEqual(await readFile(source),input);
   assert.equal(hash(await readFile(staged)),compilerSha256);

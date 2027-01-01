@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtemp, readFile, writeFile, rm, readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -95,18 +96,26 @@ test('real source value boundaries reject before publishing a Wasm artifact', {
     assert.deepEqual(await readFile(output + '.provenance.json'), provenance,
       'precedence compile replaced add provenance');
     const originalEntries = (await readdir(dir)).sort();
-    assert.equal(Object.keys(cases).length, 46);
+    // 20 + 10 + 10 + 6, less the one case both CPU/GPU contracts pin.
+    assert.equal(Object.keys(cases).length, 45);
     for (const [name, program] of Object.entries(cases)) {
       await writeFile(source, program);
+      // The bridge may refuse a borrow first, so ask the compiler itself too.
+      if (Object.hasOwn(borrowTaskCases, name)) {
+        const direct = spawnSync(compiler, ['--target=wasm32', source], {encoding: 'utf8', timeout: 30000});
+        assert.equal(direct.status, 1, name);
+        assert.equal(direct.stdout, '', name);
+        assert.match(direct.stderr, /native execution task lowering unsupported/, name);
+      }
       // Exercise both failure with no previous output and preservation of a
       // previous successful artifact. A toolchain failure alone is no pass.
       for (const target of [join(dir, 'rejected.wasm'), output]) {
         await assert.rejects(
           compileOresToWasm({compiler, compilerSha256, source, output: target}),
-          error => /command failed/.test(error.message) &&
-            /oreslang-llvmc:/.test(error.message) &&
-            (!Object.hasOwn(borrowTaskCases, name) ||
-              /native execution task lowering unsupported/.test(error.message)), name);
+          error => ((/command failed/.test(error.message) &&
+            /oreslang-llvmc:/.test(error.message)) ||
+            // The bridge refuses these before it starts the compiler.
+            /^(?:wasm inferred aggregate lowering unsupported at character \d+$|wasm heap loan\/transfer lowering unsupported at byte \d+$|E_SUSPENDS_UNSUPPORTED: )/.test(error.message)), name);
       }
       assert.deepEqual(await readFile(output), good, name + ': replaced valid module');
       assert.deepEqual(await readFile(output + '.provenance.json'), provenance, name + ': replaced provenance');

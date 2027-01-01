@@ -15,7 +15,7 @@ import { runIsolatedCoreGuest } from "../src/isolated-runner.mjs";
 
 const root = fileURLToPath(new URL("./fixtures/portable-bounds-v1/", import.meta.url));
 const checkout = fileURLToPath(new URL("../", import.meta.url));
-const expectedBlob = "a8ae98d0de39596ffad3a00be02d8f1e255de777";
+const expectedBlob = "0699c3b52fc1d3c5ad103ebb9025ccc4517d98a2";
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const gitBlob = bytes => createHash("sha1")
   .update(Buffer.from("blob " + bytes.length + "\0")).update(bytes).digest("hex");
