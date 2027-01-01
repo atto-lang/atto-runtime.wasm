@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      ORESLANG_LLVM_SOURCE_SHA: b83f540269a256e549cc9160b6b43bf37d33fb0f
+      ORESLANG_LLVM_SOURCE_SHA: aba64289daf8f2e987aaf82711b96bbad78000b6
     steps:
       - name: Reject unprotected or non-manual source invocation before secret access
         shell: bash
@@ -58,8 +58,8 @@ jobs:
       - name: Check out immutable private LLVM compiler source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          repository: ores-truffle-oreslang/oreslang-source.llvm
-          ref: b83f540269a256e549cc9160b6b43bf37d33fb0f
+          repository: atto-lang/atto-source.llvm
+          ref: aba64289daf8f2e987aaf82711b96bbad78000b6
           path: llvm-source
           token: ${{ secrets.ORESLANG_LLVM_READ_TOKEN }}
           persist-credentials: false
@@ -69,10 +69,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C llvm-source rev-parse HEAD)" = "$ORESLANG_LLVM_SOURCE_SHA"
-          test "$(git -C llvm-source rev-parse 'HEAD^{tree}')" = "26e85b258061b206e4a145825df6dfe11065a499"
-          test "$(git -C llvm-source hash-object tests/native_bool_types.py)" = "80056fbf9d67e3fb37a052652398c2dc3796540b"
+          test "$(git -C llvm-source rev-parse 'HEAD^{tree}')" = "86c176a4b33f0d3a20a9673d9b67341f9ea683ea"
+          test "$(git -C llvm-source hash-object tests/native_bool_types.py)" = "b6b40fdbde2a71cc85c668ed29d9811a46d4209f"
           test -z "$(git -C llvm-source status --porcelain)"
-          echo "ORESLANG_LLVM_SOURCE_TREE=26e85b258061b206e4a145825df6dfe11065a499" >> "$GITHUB_ENV"
+          echo "ORESLANG_LLVM_SOURCE_TREE=86c176a4b33f0d3a20a9673d9b67341f9ea683ea" >> "$GITHUB_ENV"
           echo "ORESLANG_LLVM_REFERENCE_BOOL_PATH=$PWD/llvm-source/tests/native_bool_types.py" >> "$GITHUB_ENV"
       - name: Install required build tools
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake clang lld llvm-dev python3

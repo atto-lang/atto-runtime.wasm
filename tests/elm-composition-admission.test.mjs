@@ -57,7 +57,9 @@ test('real native compiler must reject unsupported reactive composition without 
       await writeFile(source, program, 'utf8');
       await assert.rejects(
         compileOresToWasm({compiler, compilerSha256, source, output: artifact}),
-        e => /command failed/.test(e.message) && /oreslang-llvmc:/.test(e.message),
+        // The bridge refuses a source it cannot lower before starting the compiler.
+        e => (/command failed/.test(e.message) && /oreslang-llvmc:/.test(e.message)) ||
+          /^(?:wasm .* unsupported at byte \d+|E_SUSPENDS_UNSUPPORTED: )/.test(e.message),
         name
       );
       assert.deepEqual(await readFile(artifact), valid, name + ': replaced admitted artifact');

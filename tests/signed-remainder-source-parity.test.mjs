@@ -16,22 +16,20 @@ const required = process.env.ORESLANG_SIGNED_REMAINDER_REQUIRED === "1";
 const compiler = process.env.ORESLANG_LLVM_COMPILER;
 const enabled = Boolean(compiler) || required;
 const positives = [
-  ["minus-seven-mod-three", "-7 % 3", -1n],
-  ["seven-mod-minus-three", "7 % -3", 1n],
-  ["both-negative", "-7 % -3", -1n],
-  ["precedence", "8 % 3 * 2", 4n],
-  ["left-associative", "20 % 6 % 3", 2n],
-  ["minimum-minus-one", "-9223372036854775808 % -1", 0n],
-  ["minimum-minus-minimum", "-9223372036854775808 % -9223372036854775808", 0n],
-  ["maximum-minus-minimum", "9223372036854775807 % -9223372036854775808", 9223372036854775807n]
+  ["minus-seven-mod-three", "Integer.rem(-7, 3)", -1n],
+  ["seven-mod-minus-three", "Integer.rem(7, -3)", 1n],
+  ["both-negative", "Integer.rem(-7, -3)", -1n],
+  ["precedence", "Integer.rem(8, 3) * 2", 4n],
+  ["nested", "Integer.rem(Integer.rem(20, 6), 3)", 2n],
+  ["minimum-minus-one", "Integer.rem(-9223372036854775808, -1)", 0n],
+  ["minimum-minus-minimum", "Integer.rem(-9223372036854775808, -9223372036854775808)", 0n],
+  ["computed-divisor", "Integer.rem(7, 1 + 1)", 1n],
+  ["negative-computed-divisor", "Integer.rem(7, -(1 + 1))", 1n],
+  ["maximum-minus-minimum", "Integer.rem(9223372036854775807, -9223372036854775808)", 9223372036854775807n]
 ];
 const negatives = [
-  ["zero-divisor", "7 % 0", /nonzero signed integer literal divisor/],
-  ["computed-divisor", "7 % (1+1)", /nonzero signed integer literal divisor/],
-  ["negative-computed-divisor", "7 % -(1+1)", /nonzero signed integer literal divisor/],
-  ["out-of-range-divisor", "7 % -9223372036854775809",
-    /integer|literal|out.of.range|overflow/i],
-  ["float-division-not-int", "7 / 2", /floating division|float result/i]
+  ["out-of-range-divisor", "Integer.rem(7, -9223372036854775809)",
+    /integer|literal|out.of.range|overflow/i]
 ];
 
 test("pinned LLVM signed-literal remainder compiles and executes in a real isolated wasm32 guest", {
@@ -90,10 +88,23 @@ test("pinned LLVM signed-literal remainder compiles and executes in a real isola
       await assert.rejects(stat(output + ".current.json"), {code: "ENOENT"},
         "rejected guest may not publish an atomic release pointer");
     }
+    // A zero divisor traps in the guest. It never yields a number.
+    await writeFile(input, "pub fnc main():int{return Integer.rem(7, 0);}\n");
+    const zeroOutput = join(work, "zero-divisor.wasm");
+    const zero = await compileOresToWasm({
+      compiler, compilerSha256, source: input, output: zeroOutput,
+      environment: "browser", publication: "atomic"
+    });
+    await assert.rejects(
+      runIsolatedCoreGuest((await readAtomicRelease(zeroOutput)).wasm, {
+        expectedSha256: zero.wasmSha256, timeoutMs: 5000
+      }),
+      error => isExecutedWasmOverflowTrap(error),
+      "a zero divisor must trap in the real guest");
     // A modulo -1 must *not* erase a checked-overflow trap in its
     // numerator: returning zero here would violate Java's i64 contract.
     const overflowSource =
-      "pub fnc main():int{return (9223372036854775807 + 1) % -1;}\n";
+      "pub fnc main():int{return Integer.rem(9223372036854775807 + 1, -1);}\n";
     await writeFile(input, overflowSource);
     const overflowOutput = join(work, "overflow-before-minus-one.wasm");
     let overflowPublished = false;

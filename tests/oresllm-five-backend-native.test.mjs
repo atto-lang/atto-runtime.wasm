@@ -44,9 +44,22 @@ for(const x of c.checked_overflow){
     assert.throws(()=>instance.exports.main(),WebAssembly.RuntimeError);
   }));
 }
+// `^^` became the exclusive-or operator after the v1 vectors were frozen.
+const caretPair=c.compile_reject.find(x=>x.id==='double-caret-banned');
+test('WASM native guest runs the ^^ exclusive-or',async t=>withFixture(t,caretPair.expression,async({source,output,compiler,compilerSha256})=>{
+  await compileOresToWasm({compiler,source,output,compilerSha256});
+  const {instance}=await WebAssembly.instantiate(await readFile(output),{});
+  assert.equal(instance.exports.main(),6n);
+}));
 for(const x of c.compile_reject){
+  if(x===caretPair)continue;
   test('WASM compiler rejects invalid source '+x.id,async t=>withFixture(t,x.expression,async({source,output,compiler,compilerSha256})=>{
     await assert.rejects(()=>compileOresToWasm({compiler,source,output,compilerSha256}),error=>{
+      // The bridge refuses a lone `^` itself, before it starts the compiler.
+      if(x.id==='caret-xor-banned'){
+        assert.match(error.message,/^ATTO_REMOVED_OPERATOR: '\^' is not an AttoLang source operator/);
+        return true;
+      }
       assert.equal(semanticCompilerRejection(error),true,
         'missing compiler, linker, I/O failure or ambiguous message is NOT source rejection');
       return true;

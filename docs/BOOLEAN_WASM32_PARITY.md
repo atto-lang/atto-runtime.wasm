@@ -24,10 +24,10 @@ execute arbitrary PR heads against the private LLVM compiler. After protected
 integration and independent review, a maintainer can dispatch it on `main`.
 
 This lane pins LLVM to
-`b83f540269a256e549cc9160b6b43bf37d33fb0f` with tree
-`26e85b258061b206e4a145825df6dfe11065a499`,
+`aba64289daf8f2e987aaf82711b96bbad78000b6` with tree
+`86c176a4b33f0d3a20a9673d9b67341f9ea683ea`,
 verifies the authenticated checkout and exact `tests/native_bool_types.py`
-Git blob `80056fbf9d67e3fb37a052652398c2dc3796540b`,
+Git blob `b6b40fdbde2a71cc85c668ed29d9811a46d4209f`,
 compares each of the nine shared `.atto` source bodies to the reviewed LLVM
 native test literals, builds `oreslang-llvmc`,
 hash-pins the executable, executes the existing real-compiler bridge suite

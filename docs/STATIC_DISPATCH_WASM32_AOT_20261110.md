@@ -9,8 +9,8 @@ The Wasm adapter delegates `.atto` parsing and class-method lowering to an
 LLVM compiler binary. The first bounded class subset has a fully precompiled
 module with two statically selected overload slots:
 
-- `Box.read$arity0` (zero source arguments)
-- `Box.read$arity1` (one source argument)
+- `Crate.read$arity0` (zero source arguments)
+- `Crate.read$arity1` (one source argument)
 
 `tests/static-dispatch-llvm-wasm32-aot.test.mjs` requires both **exact
 direct LLVM call-site targets**, not merely declarations or string mentions;

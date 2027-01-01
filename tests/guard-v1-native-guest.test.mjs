@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {mkdtemp, lstat, readdir, rm, writeFile} from "node:fs/promises";
+import {mkdtemp, lstat, readdir, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {isAbsolute, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {compileOresToWasm, readBoundedRegularFile} from "../scripts/compile-ores.mjs";
+import {cleanupRealCompilerWorkspace} from "../scripts/cleanup-real-compiler.mjs";
 import {readAtomicRelease} from "../scripts/atomic-release.mjs";
 import {runIsolatedCoreGuest} from "../src/isolated-runner.mjs";
 
@@ -137,5 +138,5 @@ test("real LLVM .atto guard semantics execute through wasm32; invalid guards rej
     assert.equal(diagnosed,2,"both invalid guard forms must reject");
     assert.equal((await readdir(dir)).filter(n=>n.startsWith(".oreslang-wasm-")).length,0,
       "compiler staging must be removed on rejection");
-  }finally{await rm(dir,{recursive:true,force:true})}
+  }finally{await cleanupRealCompilerWorkspace(dir)}
 });

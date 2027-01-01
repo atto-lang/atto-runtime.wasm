@@ -132,11 +132,11 @@ for(const [name,expression] of [
   });
 }
 
-// Merged numeric semantics v1: signed int/int truncates toward zero.
+// `/` on two ints gives a double. Integer.div_trunc truncates toward zero.
 // Exercise actual guests rather than accepting obsolete frontend denial.
 for(const [expression,expected] of [
-  ["7 / 2",3n],["-7 / 2",-3n],["7 / -2",-3n],["-7 / -2",3n],
-  ["1 / 2",0n],["-1 / 2",0n],["(-9223372036854775808) / 2",-4611686018427387904n]
+  ["Integer.div_trunc(7, 2)",3n],["Integer.div_trunc(-7, 2)",-3n],["Integer.div_trunc(7, -2)",-3n],["Integer.div_trunc(-7, -2)",3n],
+  ["Integer.div_trunc(1, 2)",0n],["Integer.div_trunc(-1, 2)",0n],["Integer.div_trunc(-9223372036854775808, 2)",-4611686018427387904n]
 ]){
   test("signed integer quotient wasm32 guest: "+expression,async t=>{
     const main=await compileMain(t,expression);

@@ -73,6 +73,10 @@ test("real compiler to bounded Wasm guest executes portable scalar source and re
   assert.equal(sha256(compilerSnapshot.bytes),compilerSha256,
     "compiler executable differs from explicitly pinned SHA256");
   const data=await corpus();
+  // The v2 corpus is a frozen file that still lists `^^` as removed. It is the
+  // XOR operator again, so its case must now run.
+  const xor=data.negative.findIndex(item=>item.id==="removed-double-caret");
+  data.positive.push({...data.negative.splice(xor,1)[0],expected:"4"});
   const dir=await mkdtemp(join(tmpdir(),"oreslang-portable-scalar-"));
   let completed=0;
   try {
@@ -103,14 +107,15 @@ test("real compiler to bounded Wasm guest executes portable scalar source and re
       const source=join(dir,item.id+".ores");
       const output=join(dir,item.id+".wasm");
       await writeFile(source,sourceFor(item.expression),{flag:"wx",mode:0o400});
-      // The bridge now rejects removed percent before invoking the compiler.
+      // The bridge rejects a removed operator before invoking the compiler.
       // Prove both independent denials; a bridge error alone never qualifies.
-      if (item.id === "removed-percent") {
-        await assertNativeRemovedPercent({compiler,compilerSha256,source,work:dir});
+      const removed={"removed-percent":"%","removed-caret":"^"}[item.id];
+      if (removed) {
+        await assertNativeRemovedPercent({compiler,compilerSha256,source,work:dir,operator:removed});
         await assert.rejects(
           compileOresToWasm({compiler,compilerSha256,source,output,
             environment:"browser",publication:"atomic"}),
-          e=>/^ATTO_REMOVED_OPERATOR: '%' is not an AttoLang source operator at offset [0-9]+$/.test(e.message),
+          e=>e.message.startsWith("ATTO_REMOVED_OPERATOR: '"+removed+"' is not an AttoLang source operator at offset "),
           item.id+" must also be rejected by the bridge");
       } else {
         await assert.rejects(

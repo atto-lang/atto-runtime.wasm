@@ -14,7 +14,7 @@ const dir=new URL('./fixtures/time-index-scalar-subset-v1/',import.meta.url);
 const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
 async function source(){
  const k=await readFile(new URL('kernels.atto',dir)),s=await readFile(new URL('main-suffix.atto',dir));
- assert.equal(blob(k),'7bacc0c0bfa3667dde8c073067cd9400cbb340c8');
+ assert.equal(blob(k),'3907a591eb70e07b409d5be67f343f5ccf763dfa');
  assert.equal(blob(s),'dcd95c1032fc3fe54feb5d5e618af100411bf989');
  // Extract exact source regions without rewriting the canonical arithmetic.
  const text=k.toString('utf8');

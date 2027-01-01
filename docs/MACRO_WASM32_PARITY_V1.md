@@ -25,8 +25,8 @@ source-bound environment must supply:
 
 - `ORESLANG_MACRO_WASM_PARITY_REQUIRED=1`
 - `ORESLANG_MACRO_WASM_EXPECTED_HEAD=<exact committed Wasm SHA>`
-- `ORESLANG_LLVM_SOURCE_SHA=b83f540269a256e549cc9160b6b43bf37d33fb0f`
-- `ORESLANG_LLVM_SOURCE_TREE=26e85b258061b206e4a145825df6dfe11065a499`
+- `ORESLANG_LLVM_SOURCE_SHA=aba64289daf8f2e987aaf82711b96bbad78000b6`
+- `ORESLANG_LLVM_SOURCE_TREE=86c176a4b33f0d3a20a9673d9b67341f9ea683ea`
 - `ORESLANG_LLVM_SOURCE_ROOT=<absolute path to authorized exact local LLVM checkout>`
 - `ORESLANG_LLVM_COMPILER=<absolute reviewed native compiler executable>`
 - `ORESLANG_LLVM_COMPILER_SHA256=<sha256 actual executable bytes>`

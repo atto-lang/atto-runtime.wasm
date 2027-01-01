@@ -12,7 +12,7 @@ import {PooledWasmActors} from "../src/pooled-actor-host.mjs";
 
 const canonical = fileURLToPath(new URL("./fixtures/wasm32-single-source-actor.atto", import.meta.url));
 const legacy = fileURLToPath(new URL("./fixtures/wasm32-single-source-actor.ores", import.meta.url));
-const sourceGitBlob = "adfc0b43463d7ce92d32a4b1b63602f91e527329";
+const sourceGitBlob = "5d5ac191591e7c60628e159cf126bc43efc5c0fd";
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const gitBlob = bytes => createHash("sha1")
   .update(Buffer.from("blob " + bytes.length + "\0", "utf8"))
@@ -37,7 +37,7 @@ test("canonical .atto source actor pins exact legacy compiler source bytes", asy
   assert.equal(gitBlob(atto), sourceGitBlob);
   assert.equal(gitBlob(ores), sourceGitBlob);
   assert.deepEqual(atto, ores);
-  assert.match(atto.toString("utf8"), /define actor Counter/);
+  assert.match(atto.toString("utf8"), /define serial actor Counter/);
   assert.match(atto.toString("utf8"), /on_message\(int increment\)/);
 });
 
@@ -83,14 +83,14 @@ test("native compiler emits bounded guest scalar frames and real pooled .atto ac
     assert.equal(irResult.status, 0, irResult.stderr);
     const ir = irResult.stdout;
     assert.match(ir, /target triple = "wasm32-unknown-unknown"/);
-    assert.match(ir, /@oreslang\.wasm\.actor\.frame\.depth/);
-    assert.match(ir, /@oreslang\.wasm\.actor\.frame\.slots = internal global \[64 x i64\]/);
-    assert.match(ir, /atto\.actor\.guest\.frame\.message\.read/);
-    assert.match(ir, /atto\.actor\.guest\.frame\.denied/);
-    assert.match(ir, /atto\.actor\.guest\.frames\.clean/);
-    assert.match(ir, /getelementptr inbounds \[64 x i64\]/);
-    assert.match(ir, /store volatile i64/);
-    assert.match(ir, /load volatile i64/);
+    // The frame has one cell for the message and one for each actor field.
+    // Every cell is written before the handler runs and cleared after it.
+    const cell = String.raw`ptr (?:@atto\.wasm\.actor\.scalar\.frame\.v1|getelementptr inbounds \(\[2 x i64\], ptr @atto\.wasm\.actor\.scalar\.frame\.v1, i32 0, i32 1\))`;
+    assert.match(ir, /@atto\.wasm\.actor\.scalar\.frame\.v1 = internal global \[2 x i64\] zeroinitializer/);
+    assert.equal(ir.match(new RegExp("store volatile i64 %\\w+, " + cell, "g"))?.length, 2,
+      "message and field must enter the guest frame");
+    assert.equal(ir.match(new RegExp("store volatile i64 0, " + cell, "g"))?.length, 2,
+      "every frame cell must be cleared before the handler returns");
     assert.doesNotMatch(ir, /message\.slot\s*=\s*alloca i64/,
       "guest parameter must no longer be allocated directly on engine stack");
 
@@ -138,9 +138,9 @@ test("native compiler emits bounded guest scalar frames and real pooled .atto ac
     // Unsupported recursive source is not evidence of an implemented
     // stackless actor frame ABI. It MUST reject before LLVM IR/artifacts.
     const original = source.toString("utf8");
-    assert.ok(original.includes("    total = total + increment;\n    return total;\n"));
+    assert.ok(original.includes("    self.handle_state(critical-write |s| -> { s.total = s.total + increment; });\n    return self.handle_state(critical-read |s| -> s.total);\n"));
     const recursive = original.replace(
-      "    total = total + increment;\n    return total;\n",
+      "    self.handle_state(critical-write |s| -> { s.total = s.total + increment; });\n    return self.handle_state(critical-read |s| -> s.total);\n",
       "    return on_message(increment);\n");
     const recursivePath = join(scratch, "recursive-actor.atto");
     await writeFile(recursivePath, recursive, {flag: "wx", mode: 0o400});
