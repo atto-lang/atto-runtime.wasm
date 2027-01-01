@@ -313,7 +313,7 @@ test("real pinned LLVM-to-Wasm32 bool guest and type-rejection parity", {
       classification:"EXECUTED_WASM32_GUEST_AND_NATIVE_FRONTEND_REJECTIONS",
       wasm:{repository:"ores-truffle-oreslang/oreslang-source.wasm",
         head:expectedWasmHead,tree:wasmTree},
-      llvm:{repository:"ores-truffle-oreslang/oreslang-source.llvm",
+      llvm:{repository:"atto-lang/atto-source.llvm",
         sourceHeadMetadata:sourceSha,sourceTreeMetadata:sourceTree,
         compilerSha256:digest,referenceTestGitBlob:upstreamReferenceBlob},
       executedGuests:executed,nativeFrontendRejections:rejected,cases:caseEvidence,
