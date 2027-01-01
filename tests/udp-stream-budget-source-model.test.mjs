@@ -4,8 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {classic_form} from './classic_form.mjs';
 
-const library = readFileSync(new URL('../stdlib/net/udp_stream_budget.atto',import.meta.url),'utf8');
+// Keep the module line: the model below turns it into an object.
+const library = readFileSync(new URL('../stdlib/net/udp_stream_budget.atto',import.meta.url),'utf8')
+  .replace(/^ *\/\/.*\n/gm,'').replace(/\bif ([^\n;]*?) do\b/g,'if $1 then');
 const guest = readFileSync(new URL('./fixtures/udp-stream-budget-main.atto',import.meta.url),'utf8');
 
 function asJavaScript(source) {
@@ -13,7 +16,7 @@ function asJavaScript(source) {
   const result=unannotated
     .replace(/\bdefine module UdpStream as\b/g,'const UdpStream = (() => {')
     .replace(/\bdefine pub class Budget as\b/g,'class Budget {')
-    .replace(/\bmut int (\w+) =/g,'$1 =')
+    .replace(/^ {4}(?:let )?(?:mut )?int (\w+) =/gm,'$1 =')
     .replace(/\bconstructor\(([^)]*)\)/g,(_,s)=>'constructor('+argumentsOf(s)+')')
     .replace(/\bpub fnc budget\(([^)]*)\): Budget \{/g,(_,s)=>'function budget('+argumentsOf(s)+') {')
     .replace(/\bpub fnc main\(\): int \{/g,'function main() {')

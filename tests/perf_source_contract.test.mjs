@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const perf=readFileSync(new URL('../stdlib/perf.atto',import.meta.url),'utf8');
-const ids=readFileSync(new URL('../stdlib/perf_ids.atto',import.meta.url),'utf8');
+const ids=['actor/perf_ids','perf_ids'].map(name=>readFileSync(new URL('../stdlib/'+name+'.atto',import.meta.url),'utf8')).join('\n');
 const alloc=readFileSync(new URL('../stdlib/alloc/perf_trace_buffer.atto',import.meta.url),'utf8');
 const no_comments=source=>source.replace(/\/\/[^\n]*/g,'');
 
@@ -22,7 +22,7 @@ test('disabled clock path returns without monotonic clock access',()=>{
 test('sample decision rejects unknown or excessive divisors before modulo',()=>{
  const sample=perf.split('pub fnc should_sample')[1];
  assert.match(sample,/every_n < 1 \|\| every_n > 65536/);
- const divisibility = '(sample_key / every_n) * every_n == sample_key';
+ const divisibility = 'Integer.rem(sample_key, every_n) == 0';
  assert.ok(sample.includes(divisibility));
  assert.ok(sample.indexOf('every_n < 1') < sample.indexOf(divisibility));
  assert.doesNotMatch(no_comments(sample), /%/);

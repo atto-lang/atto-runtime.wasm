@@ -1,8 +1,8 @@
-# Backend-owned Atto library policy slice
+# Shared Atto library policy files
 
-This repository (atto-runtime.wasm) owns its own native `.atto` source.
-No dependency on `atto-common-source` is required to build these modules,
-and no byte-for-byte source identity with other compilers is mandated.
+These files are pinned copies from atto-common-source. The pin is in
+`vendor/atto-stdlib/lock.json`. Change them there, then update the pin here.
+A build does not need a checkout of atto-common-source.
 
 ## Layer boundaries
 
@@ -15,9 +15,8 @@ and no byte-for-byte source identity with other compilers is mandated.
 
 All public function names are snake_case. Signed byte counts must be nonnegative.
 For invalid inputs, predicate functions fail closed, `bytes_left` returns -1,
-and `next_capacity` returns -1. Max budgets are inclusive. Growth uses a
-backend-local initial capacity floor of 4 items; this value may vary
-across compilers without changing safe ownership or streaming contracts.
+and `next_capacity` returns -1. Max budgets are inclusive. Growth starts
+at 8 items, or at the limit when that is smaller.
 
 ## Verification state
 
@@ -34,8 +33,8 @@ libraries should use those primitives from native Atto code.
 ## Native core memory/atomic policy addition
 
 `stdlib/core/mem.atto`, `stdlib/core/ptr.atto`, and
-`stdlib/core/atomic.atto` are independently maintained freestanding
-arithmetic and ordering source candidates. See `docs/CORE_MEM_PTR_ATOMIC.md`
+`stdlib/core/atomic.atto` are pinned shared files with freestanding
+arithmetic and ordering rules. See `docs/CORE_MEM_PTR_ATOMIC.md`
 and `tests/core-memory-policy-source.test.mjs` (63 source-only cases).
 This does not add raw pointers, atomic storage, lifetime authorization,
 compiler-linked imports, or AOT guest execution; those are NOT_EXECUTED.

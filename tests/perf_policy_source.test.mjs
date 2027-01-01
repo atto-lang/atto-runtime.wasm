@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs';
 const src=readFileSync(new URL('../core/perf_policy.atto',import.meta.url),'utf8');
 const executable=src.replace(/\/\/[^\n]*/g,'');
 const body=(start,stop)=>executable.split('pub fnc '+start)[1]?.split('pub fnc '+stop)[0]??'';
-test('pure source contains the five required independently owned core functions',()=>{
- assert.match(executable,/define module core as/);
+test('pure source contains the five required core functions',()=>{
+ assert.match(executable,/define module perf_policy as/);
  for(const name of ['perf_valid_probe','perf_should_sample','perf_duration_ns','perf_can_record','perf_next_dropped'])
   assert.match(executable,new RegExp('pub fnc '+name+'\\('));
 });
@@ -14,7 +14,7 @@ test('core admission has no runtime clocks, imports, heap, I/O or eval',()=>{
 });
 // Static source contract only; actual compiled behavior is covered by the 53-vector guest lane.
 function assertSamplingContract(sample) {
- assert.match(sample,/^\(int sample_key, int every_n\): bool\s*\{\s*if sample_key < 0 \|\| every_n < 1 \|\| every_n > 65536; do\s*return false;\s*fi\s*return Integer\.rem\(sample_key, \(every_n > 0 \? every_n : 1\)\) == 0;\s*\}\s*$/);
+ assert.match(sample,/^\(int sample_key, int every_n\): bool\s*\{\s*if sample_key < 0 \|\| every_n < 1 \|\| every_n > 65536 do\s*return false;\s*fi\s*return Integer\.rem\(sample_key, every_n > 0 \? every_n : 1\) == 0;\s*\}\s*$/);
  assert.doesNotMatch(sample,/%/);
 }
 test('sampling rejects invalid inputs before guarded remainder and never uses reserved percent',()=>{
@@ -27,8 +27,8 @@ test('sampling source contract rejects guard and divisor regressions',()=>{
   ['every_n < 1','every_n < 0'],
   ['every_n > 65536','every_n > 65537'],
   ['return false;','return true;'],
-  ['(every_n > 0 ? every_n : 1)','every_n'],
-  ['(every_n > 0 ? every_n : 1)','(every_n > 0 ? every_n : 0)'],
+  ['every_n > 0 ? every_n : 1','every_n'],
+  ['every_n > 0 ? every_n : 1','every_n > 0 ? every_n : 0'],
   ['== 0;','== 1;'],
  ]){
   assert.ok(sample.includes(before), 'mutation must change source');

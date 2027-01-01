@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
-          test "$(git hash-object core/perf_policy.atto)" = '5bec855275bac6313c209d951cc1d797149fa386'
+          test "$(git hash-object core/perf_policy.atto)" = 'bdfea985b947c76a948077e36847352aa57c01f9'
           test "$(git hash-object verification/formal/perf-policy-bounds-v1.smt2)" = '52d7dd918771a0202915e4344a54dcab31f42424'
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends z3
