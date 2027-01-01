@@ -44,7 +44,14 @@ for(const x of c.checked_overflow){
     assert.throws(()=>instance.exports.main(),WebAssembly.RuntimeError);
   }));
 }
-for(const x of c.compile_reject){
+// `^^` became the exclusive-or operator after the v1 vectors were frozen.
+const caretPair=c.compile_reject.find(x=>x.id==='double-caret-banned');
+test('WASM native guest runs the ^^ exclusive-or',async t=>withFixture(t,caretPair.expression,async({source,output,compiler,compilerSha256})=>{
+  await compileOresToWasm({compiler,source,output,compilerSha256});
+  const {instance}=await WebAssembly.instantiate(await readFile(output),{});
+  assert.equal(instance.exports.main(),6n);
+}));
+for(const x of c.compile_reject.filter(x=>x!==caretPair)){
   test('WASM compiler rejects invalid source '+x.id,async t=>withFixture(t,x.expression,async({source,output,compiler,compilerSha256})=>{
     await assert.rejects(()=>compileOresToWasm({compiler,source,output,compilerSha256}),error=>{
       assert.equal(semanticCompilerRejection(error),true,

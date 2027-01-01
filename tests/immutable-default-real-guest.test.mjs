@@ -140,10 +140,20 @@ for (const [index, body] of negatives.entries()) {
     // eventually emit a resolved readonly/type/const diagnostic receipt.
   });
 }
-test("immutable-default unused initializer still traps in actual wasm guest", async t => {
+test("immutable-default constant overflow is refused at compile time", async t => {
   if (!await admitted(t)) return;
   const {source, output} = await scratch(t,
     "int unused = 9223372036854775807 + 1; return 7;");
+  await assert.rejects(compileOresToWasm({
+    compiler: resolve(compiler), compilerSha256: pin,
+    source, output, environment: "browser", publication: "atomic",
+  }), /oreslang-llvmc: E_CONST_OVERFLOW/);
+});
+
+test("immutable-default unused initializer still traps in actual wasm guest", async t => {
+  if (!await admitted(t)) return;
+  const {source, output} = await scratch(t,
+    "let int top = 9223372036854775807; int unused = top + 1; return 7;");
   const built = await compileOresToWasm({
     compiler: resolve(compiler), compilerSha256: pin,
     source, output, environment: "browser", publication: "atomic",

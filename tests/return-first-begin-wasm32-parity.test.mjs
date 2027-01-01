@@ -27,7 +27,6 @@ const terminators = Object.freeze([
 const cases = Object.freeze(headers.flatMap(([name,header]) =>
   terminators.map(([suffix,closer])=>Object.freeze([name+"-"+suffix,header,closer]))));
 const negatives = Object.freeze([
-  "int <- main() begin return 42; end",
   "int <- main()\nbegin return 42;\nend",
   "int <- main()\nbegin\nreturn 42;",
   "int <- main()\nbegin\nreturn 42;\nend..",
@@ -36,7 +35,8 @@ const negatives = Object.freeze([
 const scalar = (header, closer) => header + "\nbegin\n  return 42;\n" + closer + "\n";
 const angleCases = Object.freeze([
   ["angle-braced", "fnc <int> main() { return 42; }"],
-  ["suffix-braced", "fnc main(): int { return 42; }"]
+  ["suffix-braced", "fnc main(): int { return 42; }"],
+  ["one-line-begin", "int <- main() begin return 42; end"]
 ]);
 const angleNegatives = Object.freeze([
   "fnc <> main() { return 42; }",
@@ -72,8 +72,8 @@ test("source fixture matrix is unambiguously the four return-first spellings (ST
     assert.match(closer,/^end[.;]?$/);
     assert.match(scalar(header,closer),/\nbegin\n  return 42;\nend/);
   }
-  assert.equal(negatives.length,5);
-  assert.equal(angleCases.length,2);
+  assert.equal(negatives.length,4);
+  assert.equal(angleCases.length,3);
   assert.equal(angleNegatives.length,6);
 });
 
@@ -133,9 +133,9 @@ test("real pinned native LLVM -> wasm32 -> isolated i64 guest syntax parity",{
       await assert.rejects(stat(output),{code:"ENOENT"});
       rejected++;
     }
-    assert.equal(executed,14);
-    assert.equal(rejected,11);
-    console.log("RETURN_FIRST_WASM32_EXECUTED=14 NATIVE_REJECTIONS=11 LLVM_HEAD="+llvmHead+
+    assert.equal(executed,cases.length+angleCases.length);
+    assert.equal(rejected,negatives.length+angleNegatives.length);
+    console.log("RETURN_FIRST_WASM32_EXECUTED="+executed+" NATIVE_REJECTIONS="+rejected+" LLVM_HEAD="+llvmHead+
       " WASM_HEAD="+wasmHead+" JAVA_DIFFERENTIAL=NOT_EXECUTED");
   }finally{
     await cleanupRealCompilerWorkspace(tmp);

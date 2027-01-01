@@ -10,6 +10,6 @@ pub fnc main(): int {
   const worker = spawn Worker();
   worker.send(1);
   worker.send(2);
-  stop worker;
+  stop! worker;
   return 43;
 }
