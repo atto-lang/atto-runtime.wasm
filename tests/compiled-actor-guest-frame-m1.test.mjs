@@ -12,7 +12,7 @@ import {PooledWasmActors} from "../src/pooled-actor-host.mjs";
 
 const canonical = fileURLToPath(new URL("./fixtures/wasm32-single-source-actor.atto", import.meta.url));
 const legacy = fileURLToPath(new URL("./fixtures/wasm32-single-source-actor.ores", import.meta.url));
-const sourceGitBlob = "06ddf2d6aeea139f128c58a0d701dd5707ca611f";
+const sourceGitBlob = "5d5ac191591e7c60628e159cf126bc43efc5c0fd";
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const gitBlob = bytes => createHash("sha1")
   .update(Buffer.from("blob " + bytes.length + "\0", "utf8"))
@@ -138,9 +138,9 @@ test("native compiler emits bounded guest scalar frames and real pooled .atto ac
     // Unsupported recursive source is not evidence of an implemented
     // stackless actor frame ABI. It MUST reject before LLVM IR/artifacts.
     const original = source.toString("utf8");
-    assert.ok(original.includes("    total = total + increment;\n    return total;\n"));
+    assert.ok(original.includes("    self.handle_state(critical-write |s| -> { s.total = s.total + increment; });\n    return self.handle_state(critical-read |s| -> s.total);\n"));
     const recursive = original.replace(
-      "    total = total + increment;\n    return total;\n",
+      "    self.handle_state(critical-write |s| -> { s.total = s.total + increment; });\n    return self.handle_state(critical-read |s| -> s.total);\n",
       "    return on_message(increment);\n");
     const recursivePath = join(scratch, "recursive-actor.atto");
     await writeFile(recursivePath, recursive, {flag: "wx", mode: 0o400});

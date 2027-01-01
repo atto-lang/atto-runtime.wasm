@@ -12,8 +12,8 @@ const compiler = process.env.ORESLANG_LLVM_COMPILER;
 const required = process.env.REQUIRE_REAL_TENANTVM_ACTOR === '1';
 const skip = !compiler && !required ? 'requires real, authenticated LLVM source compiler' : false;
 const fixture = new URL('./fixtures/tenant-vm-counter.atto', import.meta.url);
-const approvedBlob = '5f72fa06da6f129598a73e4bbb70a4b294d89a90';
-const approvedSourceSha256 = '7196f310b398d4007425d619e4124d4dc6a8363c16035956df5dde5cc0fc9a69';
+const approvedBlob = 'a3a1a80ad1215aa484a404c1cb5bb03e1e25aa58';
+const approvedSourceSha256 = '67c33868695ef91e2d3d03216a472a2ecd4af2acceb0263cc7a38d5f7d533eeb';
 
 // Independently pinned canonical .atto fixture (Git's "blob <n>\\0" SHA-1).
 // A developer must explicitly review and update both identities on source

@@ -35,7 +35,7 @@ function fixture() {
       llvm:{repository:'ores-truffle-oreslang/oreslang-source.llvm',
         sourceHeadMetadata:'b83f540269a256e549cc9160b6b43bf37d33fb0f',
         sourceTreeMetadata:'26e85b258061b206e4a145825df6dfe11065a499',
-        compilerSha256:digest,referenceTestGitBlob:'80056fbf9d67e3fb37a052652398c2dc3796540b'},
+        compilerSha256:digest,referenceTestGitBlob:'b6b40fdbde2a71cc85c668ed29d9811a46d4209f'},
       executedGuests:6,nativeFrontendRejections:5,cases,
       javaDifferential:'NOT_EXECUTED',fiveBackendCertification:'NOT_CERTIFIED'},
     run:{id:123,run_attempt:2,workflow_id:456,
