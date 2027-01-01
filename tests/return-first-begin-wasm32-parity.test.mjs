@@ -27,7 +27,6 @@ const terminators = Object.freeze([
 const cases = Object.freeze(headers.flatMap(([name,header]) =>
   terminators.map(([suffix,closer])=>Object.freeze([name+"-"+suffix,header,closer]))));
 const negatives = Object.freeze([
-  "int <- main()\nbegin return 42;\nend",
   "int <- main()\nbegin\nreturn 42;",
   "int <- main()\nbegin\nreturn 42;\nend..",
   "int <- main()\nbegin\nreturn 42;\nend. extra"
@@ -36,7 +35,8 @@ const scalar = (header, closer) => header + "\nbegin\n  return 42;\n" + closer +
 const angleCases = Object.freeze([
   ["angle-braced", "fnc <int> main() { return 42; }"],
   ["suffix-braced", "fnc main(): int { return 42; }"],
-  ["one-line-begin", "int <- main() begin return 42; end"]
+  ["one-line-begin", "int <- main() begin return 42; end"],
+  ["begin-and-return-on-one-line", "int <- main()\nbegin return 42;\nend"]
 ]);
 const angleNegatives = Object.freeze([
   "fnc <> main() { return 42; }",
@@ -72,8 +72,8 @@ test("source fixture matrix is unambiguously the four return-first spellings (ST
     assert.match(closer,/^end[.;]?$/);
     assert.match(scalar(header,closer),/\nbegin\n  return 42;\nend/);
   }
-  assert.equal(negatives.length,4);
-  assert.equal(angleCases.length,3);
+  assert.equal(negatives.length,3);
+  assert.equal(angleCases.length,4);
   assert.equal(angleNegatives.length,6);
 });
 

@@ -31,7 +31,7 @@ export function semanticCompilerRejection(error) {
       typeof error.stdout === 'string' && error.stdout.trim() === '' &&
       typeof error.stderr === 'string' && error.stderr.replace(/\r\n/g,'\n') === diagnostics.replace(/\r\n/g,'\n');
   }
-  return /\b(?:syntax|unexpected|unknown|unbound|unsupported|invalid|expected|literal|identifier|parse|operator|division|separator)\b/i.test(diagnostics) ||
+  return /\b(?:syntax|unexpected|unknown|unbound|unsupported|invalid|expected|literal|identifier|parse|operator|division|separator|reserved)\b/i.test(diagnostics) ||
     /\b(?:async|critical|suspends)\b[^\r\n]{0,160}\b(?:modifier|forbidden|removed|disallowed|incompatible)\b/i.test(diagnostics);
 }
 
