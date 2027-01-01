@@ -18,10 +18,8 @@ define module tcp_policy as
   pub fnc tcp_next_chunk(int remaining, int available_credit, int operation_limit): int {
     if remaining < 1 || available_credit < 1 do return 0; fi
     if !tcp_io_request_valid(operation_limit) do return 0; fi
-    let int chunk = operation_limit;
-    if remaining < chunk do set chunk <- remaining; fi
-    if available_credit < chunk do set chunk <- available_credit; fi
-    return chunk;
+    val int chunk = remaining < operation_limit ? remaining : operation_limit;
+    return available_credit < chunk ? available_credit : chunk;
   }
 
   // high_watermark is at most 16 MiB. The caller reserves the bytes in the same

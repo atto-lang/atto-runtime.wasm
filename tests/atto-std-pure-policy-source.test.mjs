@@ -67,7 +67,9 @@ function compilePureModule(input, api, moduleName) {
     });
     assert.deepEqual([...params.map(p => p.type), returns], api[name],
       moduleName + "." + name + " public signature drift");
-    const body = rawBody.replace(/if\s+([\s\S]*?)\s+then\s+return\s+([^;]+);\s*fi/g,
+    const body = rawBody
+      .replace(/Integer\.rem\(([a-z_0-9]+), ([0-9]+)\)/g, "($1 % $2)")
+      .replace(/if\s+([\s\S]*?)\s+then\s+return\s+([^;]+);\s*fi/g,
       (_, condition, result) => "if (" + condition.trim() + ") return " + result.trim() + ";");
     assert.doesNotMatch(body, /\b(?:then|fi|while|for|do|function|let|const)\b|[{}]/,
       name + " outside supported source-only interpreter subset");
@@ -129,8 +131,8 @@ test("five negative admission mutations fail closed", () => {
     alter("sync", "return released >= 1 && released <= capacity - available;",
       "return released >= 0 && released <= capacity - available;"));
   assertMutantRejected("sample bit inversion",
-    alter("telemetry", "return flags >= 0 && flags <= 255 && flags % 2 == 1;",
-      "return flags >= 0 && flags <= 255 && flags % 2 == 0;"));
+    alter("telemetry", "Integer.rem(flags, 2) == 1;",
+      "Integer.rem(flags, 2) == 0;"));
   assertMutantRejected("injected host code",
     alter("telemetry", "pub fnc sampled_flag", "java:evil\npub fnc sampled_flag"));
 });
