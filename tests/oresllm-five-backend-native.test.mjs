@@ -51,7 +51,8 @@ test('WASM native guest runs the ^^ exclusive-or',async t=>withFixture(t,caretPa
   const {instance}=await WebAssembly.instantiate(await readFile(output),{});
   assert.equal(instance.exports.main(),6n);
 }));
-for(const x of c.compile_reject.filter(x=>x!==caretPair)){
+for(const x of c.compile_reject){
+  if(x===caretPair)continue;
   test('WASM compiler rejects invalid source '+x.id,async t=>withFixture(t,x.expression,async({source,output,compiler,compilerSha256})=>{
     await assert.rejects(()=>compileOresToWasm({compiler,source,output,compilerSha256}),error=>{
       // The bridge refuses a lone `^` itself, before it starts the compiler.

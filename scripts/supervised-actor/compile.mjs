@@ -6,7 +6,7 @@ const reserved = new Set(('define serial actor receive main end return spawn val
 function parse(source) {
   if (typeof source !== 'string' || source.length > 65536 || /[^\t\n\r -~]/.test(source)) throw Error('E_SOURCE');
   const tokens = [];
-  const scan = /[ \t\n\r]+|\/\/[^\r\n]*|critical-write|->|\||[a-zA-Z_][a-zA-Z0-9_]*|[0-9]+|[{}():;.=+<>]/y;
+  const scan = /[ \t\n\r]+|\/\/[^\r\n]*|critical-write|stop!|->|\||[a-zA-Z_][a-zA-Z0-9_]*|[0-9]+|[{}():;.=+<>]/y;
   while (scan.lastIndex < source.length) {
     const match = scan.exec(source);
     if (!match) throw Error('E_TOKEN');
@@ -73,7 +73,7 @@ function parse(source) {
       requireWords('= ( await ' + child + ' . outputs . next ( ) ) . value . unwrap ( ) ;');
       requireWords('stdio . stdout . write ( ' + reply + ' . value ) ;');
     }
-    requireWords('stop ' + child + ' ; await ' + child + ' . get_done ( ) ; return ; }');
+    requireWords('stop! ' + child + ' ; await ' + child + ' . get_done ( ) ; return ; }');
     if (!inputs.length || i !== tokens.length) throw Error('E_TURNS');
     return {serial, inputs, initial, input:inputs[0], count:1};
   }
