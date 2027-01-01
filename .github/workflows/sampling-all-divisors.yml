@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
-          test "$(git hash-object core/perf_policy.atto)" = '5bec855275bac6313c209d951cc1d797149fa386'
+          test "$(git hash-object core/perf_policy.atto)" = 'bdfea985b947c76a948077e36847352aa57c01f9'
           test "$(git hash-object verification/formal/sampling-quotient-bounds.smt2)" = '655eddcd6685f371bdfc82e7e31a7e7750d79283'
           test "$(git hash-object verification/formal/sampling-remainder-8-v1.smt2)" = '49066086c676180dc223da5224085557a1d54307'
           test "$(git hash-object tests/sampling-all-divisors.cjs)" = '651a3c5914c4d0514f322167a2e9ac7e1b5f761e'

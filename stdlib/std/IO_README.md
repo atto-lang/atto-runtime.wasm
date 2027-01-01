@@ -1,7 +1,7 @@
 # Atto `std/io` (source milestone)
 
 Import name: `std/io` (or `atto.std/io` when disambiguation is needed).
-The implementation lives in the owning compiler repository, not in a shared cross-compiler source dependency.
+`io.atto` is a pinned copy from atto-common-source. It imports `atto.core/io`, which is pinned here too.
 
 This phase provides **Atto-native in-memory I/O**:
 `io.Cursor` supports bounded `read`, atomic `read_exact`, `seek`, and explicit EOF.
