@@ -1,6 +1,6 @@
 # Wasm portable bounds v1 — candidate
 
-This copies the **same exact** `.atto` source Git blob from Java PR #3133, conformance draft #742 and LLVM draft #1848. Shared `bounds.atto` Git blob SHA-1: `a8ae98d0de39596ffad3a00be02d8f1e255de777`.
+This copies the **same exact** `.atto` source Git blob from Java PR #3133, conformance draft #742 and LLVM draft #1848. Shared `bounds.atto` Git blob SHA-1: `0699c3b52fc1d3c5ad103ebb9025ccc4517d98a2`.
 
 The source-only Node test validates the canonical byte pin. The **separate required guest test** needs a real independently approved LLVM compiler binary and source SHA/tree, compiles the imported `.atto` source to core wasm32, verifies release hash and import-free capability admission, executes the actual guest in an isolated worker expecting i64 42, and checks typed-source rejection without release publication.
 

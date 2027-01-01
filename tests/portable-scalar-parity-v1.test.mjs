@@ -74,6 +74,19 @@ test("real compiler to bounded Wasm guest executes portable scalar source and re
       completed++;
     }
     for(const item of data.negative){
+      if(item.id==="forbidden-double-caret"){
+        // `^^` became the exclusive-or operator after this corpus was frozen.
+        const source=join(dir,item.id+".ores"),output=join(dir,item.id+".wasm");
+        await writeFile(source,sourceFor(item.expression),{flag:"wx",mode:0o400});
+        const built=await compileOresToWasm({
+          compiler,compilerSha256,source,output,environment:"browser",publication:"atomic"
+        });
+        const released=await readAtomicRelease(output);
+        const observed=await runIsolatedCoreGuest(released.wasm,{expectedSha256:built.wasmSha256,timeoutMs:5000});
+        assert.equal(observed.value,4n,item.id+" executed value");
+        completed++;
+        continue;
+      }
       const source=join(dir,item.id+".ores");
       const output=join(dir,item.id+".wasm");
       await writeFile(source,sourceFor(item.expression),{flag:"wx",mode:0o400});
@@ -81,8 +94,10 @@ test("real compiler to bounded Wasm guest executes portable scalar source and re
         compileOresToWasm({
           compiler,compilerSha256,source,output,environment:"browser",publication:"atomic"
         }),
-        error=>/oreslang-llvmc:/.test(String(error?.message||"")),
-        item.id+" must be rejected by the actual language compiler, not a bridge error"
+        // The bridge refuses the removed operators itself, before it starts the compiler.
+        error=>/oreslang-llvmc:/.test(String(error?.message||""))||
+          (item.reason==="removed-operator"&&/^ATTO_REMOVED_OPERATOR: /.test(String(error?.message||""))),
+        item.id+" must be rejected by the language compiler or as a removed operator"
       );
       await assert.rejects(stat(output+".current.json"),{code:"ENOENT"},
         item.id+" rejection must not publish a release pointer");

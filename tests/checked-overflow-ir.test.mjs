@@ -27,6 +27,13 @@ test("paired signed overflow SSA flag -> guarded llvm.trap admitted",()=>{
   assert.doesNotThrow(()=>assertCheckedOverflowIr(valid,"sadd"));
 });
 
+test("the compiler's current block labels are admitted under the same rules",()=>{
+  const current=valid.replaceAll("i64.overflow.trap","add.trap").replaceAll("i64.checked.continue","add.ok");
+  assert.doesNotThrow(()=>assertCheckedOverflowIr(current,"sadd"));
+  assert.throws(()=>assertCheckedOverflowIr(current,"smul"),/required signed-i64/);
+  assert.throws(()=>assertCheckedOverflowIr(current.replaceAll("add.trap","div.trap"),"sadd"),/conditional trap/);
+});
+
 test("signed overflow witness rejects wrong operation, no triple or missing trap",()=>{
   assert.throws(()=>assertCheckedOverflowIr(valid,"smul"),/required signed-i64/);
   assert.throws(()=>assertCheckedOverflowIr(valid.replace(
