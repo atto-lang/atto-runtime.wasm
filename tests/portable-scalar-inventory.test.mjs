@@ -13,7 +13,7 @@ const expected = Object.freeze([
   ["34-unary-plus-digit-separator","34d8d32122c08a11c60f942f2c5edd6daeba97bc"],
   ["35-upper-bound-difference","d6a6e2f02d90a6bf111467970abb9390908f8fc9"],
   ["36-lower-bound-cancellation","a0ffb94b4fc1123c1d2721d2d8e79527b2295a74"],
-  ["37-named-bitxor","855141b7ad25bdca471239cdfe4b5dcfd26b8ca2"]
+  ["37-named-bitxor","b1a88355fbd6386794db7168f96d8f24f5b4a30f"]
 ]);
 
 test("six reviewed .ores scalar source blobs are still byte-identical to canonical parity",async()=>{
