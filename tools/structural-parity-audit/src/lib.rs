@@ -11,6 +11,8 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 
+pub mod v2;
+
 const CONTRACT: &str = "contracts/v1/STRUCTURAL_MATCH_V1.md";
 const INVENTORY: &str = "contracts/v1/structural-parity-audit.v1.json";
 const SCHEMA: &str = "oreslang.structural.parity.audit.v1";
