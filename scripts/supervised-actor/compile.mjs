@@ -1,12 +1,12 @@
 // Closed scalar profile. The compiler consumes every token and emits an
 // import-free Wasm module. Only the supervisor reads the launch metadata.
 const limit = (1n << 63n) - 1n;
-const reserved = new Set(('define serial actor receive main end return spawn val with under self await pub async routine supervisor int void workers stdio cpu gpu quantum true false if else mut const let task suspends raise throw panic ActorMail stop state handle_state').split(' '));
+const reserved = new Set(('define serial actor receive main end return spawn val with under self await pub async routine supervisor int void workers stdio cpu gpu quantum true false if else mut const let task suspends raise throw panic ActorMail state handle_state').split(' '));
 
 function parse(source) {
   if (typeof source !== 'string' || source.length > 65536 || /[^\t\n\r -~]/.test(source)) throw Error('E_SOURCE');
   const tokens = [];
-  const scan = /[ \t\n\r]+|\/\/[^\r\n]*|critical-write|stop!|->|\||[a-zA-Z_][a-zA-Z0-9_]*|[0-9]+|[{}():;.=+<>]/y;
+  const scan = /[ \t\n\r]+|\/\/[^\r\n]*|critical-write|stop!(?=\s)|->|\||[a-zA-Z_][a-zA-Z0-9_]*|[0-9]+|[{}():;.=+<>]/y;
   while (scan.lastIndex < source.length) {
     const match = scan.exec(source);
     if (!match) throw Error('E_TOKEN');
