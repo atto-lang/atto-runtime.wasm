@@ -11,6 +11,7 @@
 - no WASI, clock, filesystem, network, environment variables or device host bindings;
 - worker startup clears inherited environment variables and Node execution flags;
 - fresh Node worker per execution; validation, compilation, and guest execution happen inside the worker's wall-time deadline;
+- optional cancellation through an `AbortSignal` (`signal`), which terminates the worker;
 - admission cap of four live workers per main-thread module instance, with capacity released after termination.
 
 This prevents guests from invoking unauthorized JS host imports through WebAssembly and prevents the normal guest linear-memory address space from being shared between invocations. It is a **defense-in-depth prototype**, not containment against vulnerabilities in the Wasm engine or operating system.
