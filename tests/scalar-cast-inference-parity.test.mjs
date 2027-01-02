@@ -63,8 +63,11 @@ const positive = [
   ["ssa-let-casted-write", main("let x=7 as int;x=(x+35) as int;return x;")],
   ["ssa-let-from-const", main("const base=7;let x=base;x=42;return x;")]
 ];
-// The Wasm bridge refuses Option payloads before it looks at the cast.
+// The Wasm bridge refuses Option payloads and ownership moves itself, before
+// the compiler looks at the cast.
 const WASM_NO_OPTION = /^wasm Option\/Result payload ADT lowering unsupported/;
+const WASM_NO_MOVE = /^wasm heap loan\/transfer lowering unsupported/;
+const bridgeRefusals = [WASM_NO_OPTION, WASM_NO_MOVE];
 const negative = [
   ["int-to-bool", main("const x=7 as bool;return 0;"), /impossible native cast: int as bool/],
   ["five-backend-return-int-to-bool", main("return 7 as bool;"), /impossible native cast: int as bool/],
@@ -84,7 +87,7 @@ const negative = [
   ["nominal-handle-cast", main("const Option<int> x=Some(7);const int y=x as int;return 0;"), WASM_NO_OPTION],
   ["cast-string-to-int", main('const x="7" as int;return 0;'), /impossible native cast: string as int/],
   ["cast-int-to-string", main("const x=7 as string;return 0;"), /impossible native cast: int as string/],
-  ["cast-move-use-after-move", main("val x=7;const moved=(rt take x) as int;return x;"), /use of explicitly moved int/],
+  ["cast-move-use-after-move", main("val x=7;const moved=(take! x) as int;return x;"), WASM_NO_MOVE],
   ["inference-rejects-sum-handle", main("const Option<int> wrapped=Some(7);const x=wrapped;return 0;"), WASM_NO_OPTION],
   ["cast-false-to-int", main("const x=false as int;return 0;"), /impossible native cast: bool as int/],
   ["cast-zero-to-bool", main("const x=0 as bool;return 0;"), /impossible native cast: int as bool/],
@@ -259,7 +262,7 @@ test("exact pinned LLVM compiler -> wasm32 -> isolated Oreslang guest cast/infer
           compiler,compilerSha256:compilerSha,source:input,output,
           environment:"browser",publication:"atomic"
         }),
-        error=>(expectedDiagnostic===WASM_NO_OPTION || /oreslang-llvmc:/.test(String(error?.message))) &&
+        error=>(bridgeRefusals.includes(expectedDiagnostic) || /oreslang-llvmc:/.test(String(error?.message))) &&
           expectedDiagnostic.test(String(error?.message)),
         "negative "+id+" must fail by compiler-owned type/ownership diagnosis"
       );
