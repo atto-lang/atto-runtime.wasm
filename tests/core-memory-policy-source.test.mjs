@@ -4,12 +4,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import {classic_form} from "./classic_form.mjs";
 
 const modules = {
   mem: {
     path: "../stdlib/core/mem.atto",
     names: ["is_power_of_two_alignment", "align_up_checked", "layout_stride",
-      "array_bytes_checked", "span_fits"]
+      "positive_quotient", "array_bytes_checked", "span_fits"]
   },
   ptr: {
     path: "../stdlib/core/ptr.atto",
@@ -26,12 +27,12 @@ const functions = {};
 for (const [moduleName, module] of Object.entries(modules)) {
   const source = readFileSync(new URL(module.path, import.meta.url), "utf8");
   // Not an Atto grammar: only an auditable straight-line arithmetic subset.
-  const stripped = source.replace(/\/\/[^\n]*/g, "");
-  const pattern = /^pub fnc ([a-z_][a-z0-9_]*)\(([^)]*)\): (bool|int) \{([\s\S]*?)^\}/gm;
+  const stripped = classic_form(source).replaceAll("Integer.div_trunc(", "div_trunc(");
+  const pattern = /^(?:pub )?fnc ([a-z_][a-z0-9_]*)\(([^)]*)\): (bool|int) \{([\s\S]*?)^\}/gm;
   const exports = [...stripped.matchAll(pattern)];
   assert.deepEqual(exports.map(x => x[1]), module.names, `unexpected ${moduleName} APIs`);
   assert.equal(stripped.replace(pattern, "").trim(), "", `unparsed ${moduleName} source`);
-  const compiled = [];
+  const compiled = ["function div_trunc(a, b) { return a / b; }"];
   for (const entry of exports) {
     const name = entry[1];
     const formals = entry[2].split(",").filter(Boolean).map(param => {
@@ -48,7 +49,7 @@ for (const [moduleName, module] of Object.entries(modules)) {
       .replace(/\b(?:if|return|const|true|false)\b/g, "")
       .replace(/[a-z_][a-z0-9_]*/g, "")
       .replace(/[0-9]+/g, "")
-      .replace(/[+*\/%<>=!&|;()\-\s]/g, "");
+      .replace(/[+*\/%<>=!&|;(),\-\s]/g, "");
     assert.equal(remainder, "", `unexpected character in ${name} source`);
     body = body.replace(/(?<![a-zA-Z0-9_])([0-9]+)(?![a-zA-Z0-9_])/g, "$1n");
     compiled.push(`function ${name}(${formals.join(",")}) { ${body} }`);
@@ -129,7 +130,7 @@ const vectors = [
 ];
 
 test("source-only verification scope remains explicit", () => {
-  assert.equal(Object.keys(functions).length, 14);
+  assert.equal(Object.keys(functions).length, 15);
 });
 for (const [index, [name, args, expected]] of vectors.entries()) {
   test(`Atto source subset ${index + 1}: ${name}`, () => {

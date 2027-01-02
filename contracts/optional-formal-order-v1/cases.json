@@ -1,7 +1,6 @@
 {
   "schema": "attolang.wasm.optional-formal-order.v1",
-  "status": "TARGET_NOT_EXECUTED",
-  "llvm_compiler_source_head": "e8b3d4331e3d9738ab95a34c635d2210ea9b00fe",
+  "status": "EXECUTED_WITH_REAL_COMPILER",
   "shared_spec_pr": "https://github.com/ores-truffle-oreslang/attolang-language-spec.md/pull/51",
   "parity": "required scalar formals only; optional/defaulted/Option call ABI unimplemented",
   "fixtures": [
@@ -42,7 +41,7 @@
       "source": "fnc add(x:int?):int{return 42;}pub fnc main():int{return 42;}",
       "kind": "reject",
       "expected_exit": null,
-      "diagnostic": "E_OPTION_TYPE_ABI_UNSUPPORTED",
+      "diagnostic": "native records/owning results currently require a synchronous host main region",
       "sha256": "eaf29f395aa6dd0f3b694b1b2b10d4ad581ba1be3fb338e8b5054586f08c64a0"
     },
     {

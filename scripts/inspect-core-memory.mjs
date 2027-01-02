@@ -3,11 +3,23 @@
  * loader policy. This is *not* a general Wasm parser or execution sandbox.
  */
 import {snapshotGuestBytes} from "../src/snapshot-guest-bytes.mjs";
-import {assertNoManagedWasm} from "./no-managed-wasm.mjs";
+import {assertNoManagedWasm, check_actor_api_instructions} from "./no-managed-wasm.mjs";
+
+// Separate entry points keep the scalar profile closed even when JS callers
+// pass unknown options. The Rust standalone compiler declares 4096 pages.
+export const ACTOR_API_BYTES = 1 << 20;
+export const ACTOR_API_PAGES = 4096;
+export function inspect_actor_api_bytes(input) {
+ return inspect_bytes(input, ACTOR_API_BYTES, ACTOR_API_PAGES, true);
+}
 
 export function inspectWasmBytes(input,{maxModuleBytes=1048576,maxMemoryPages=32}={}){
  if(!Number.isSafeInteger(maxModuleBytes)||maxModuleBytes<8||maxModuleBytes>16*1024*1024)throw new TypeError("invalid maximum module size");
  if(!Number.isSafeInteger(maxMemoryPages)||maxMemoryPages<1||maxMemoryPages>256)throw new TypeError("invalid maximum memory pages");
+ return inspect_bytes(input, maxModuleBytes, maxMemoryPages, false);
+}
+
+function inspect_bytes(input, maxModuleBytes, maxMemoryPages, actor) {
  if(input instanceof WebAssembly.Module)throw new TypeError("precompiled WebAssembly.Module cannot be inspected: provide original bytes");
  // This validator can also be called directly, outside the worker, so it
  // must uphold the same no-shared-backing admission invariant.
@@ -35,7 +47,7 @@ export function inspectWasmBytes(input,{maxModuleBytes=1048576,maxMemoryPages=32
   if(end>bytes.length)fail("section extends beyond module");
   // Reject host import sections before validation or Wasm code compilation.
   // Empty import sections are denied too: the scalar profile has no imports.
-  if(id===2)fail("host imports denied before Wasm compilation");
+  if(id===2 && !actor)fail("host imports denied before Wasm compilation");
   if(id===8)fail("start section is forbidden (runs before host admission completes)");
   if(id===4)fail("table section is not yet admitted");
   if(id===9)fail("element sections are forbidden in the scalar profile");
@@ -69,6 +81,7 @@ export function inspectWasmBytes(input,{maxModuleBytes=1048576,maxMemoryPages=32
     memoryInitial=u32(end);memoryMaximum=u32(end);
     hasMemoryMaximum=true;
     if(memoryInitial>memoryMaximum||memoryMaximum>maxMemoryPages)fail("linear memory exceeds host budget");
+    if(actor && memoryInitial>16)fail("initial actor memory exceeds 16 pages");
    }
    if(at!==end)fail("malformed memory section");
   }
@@ -76,7 +89,8 @@ export function inspectWasmBytes(input,{maxModuleBytes=1048576,maxMemoryPages=32
  }
  // Parse instruction immediates after stable section/type-policy diagnostics,
  // before engine compilation; scalar LEB bytes are never opcodes.
- assertNoManagedWasm(bytes);
+ if(actor)check_actor_api_instructions(bytes);
+ else assertNoManagedWasm(bytes);
  if(!WebAssembly.validate(bytes))fail("invalid WebAssembly module");
  return {bytes,memoryCount,hasMemoryMaximum,memoryInitial,memoryMaximum};
 }

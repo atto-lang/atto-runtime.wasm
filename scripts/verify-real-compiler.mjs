@@ -443,7 +443,7 @@ export async function verifyRealCompiler({
     }
 
     // Real LLVM compiler -> wasm32 guest execution of Java strict signed64
-    // Integer.bitXor. No JS BigInt substitute and no second Wasm parser.
+    // Integer.bit_xor. No JS BigInt substitute and no second Wasm parser.
     // The JSON must be the byte-identical pinned Java/GraalVM reference blob.
     const strictContractPath = fileURLToPath(new URL(
       "../contracts/v1/strict-named-integer-arithmetic-v1.json", import.meta.url));
@@ -471,7 +471,7 @@ export async function verifyRealCompiler({
       const source = join(work, "named-integer-" + vector.id + ".ores");
       const output = join(work, "named-integer-" + vector.id + ".wasm");
       const sourceBytes = Buffer.from(
-        "fnc main():int{return Integer.bitXor(" +
+        "fnc main():int{return Integer.bit_xor(" +
         vector.left + "," + vector.right + ");}\n", "utf8");
       await writeFile(source, sourceBytes, {flag:"wx", mode:0o400});
       const built = await compileOresToWasm({
@@ -501,9 +501,9 @@ export async function verifyRealCompiler({
     // Rejections must originate in the real pinned LLVM frontend with no IR;
     // test cases cannot be fulfilled by the JavaScript bridge's parser.
     for (const [id, expression] of [
-      ["arity", "Integer.bitXor(1)"],
-      ["extra-argument", "Integer.bitXor(1,2,3)"],
-      ["wrong-type", "Integer.bitXor(true,3)"],
+      ["arity", "Integer.bit_xor(1)"],
+      ["extra-argument", "Integer.bit_xor(1,2,3)"],
+      ["wrong-type", "Integer.bit_xor(true,3)"],
       ["unknown-method", "Integer.unknownStrictMethod(9,4)"]
     ]) {
       const source = join(work, "named-integer-deny-" + id + ".ores");

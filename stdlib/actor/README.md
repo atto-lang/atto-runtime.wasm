@@ -1,11 +1,12 @@
 # Atto `std/actor` — native `.atto` namespace
 
-**Namespace:** `use namespace std.actor;` (not `define module actor`).
+**Namespace:** `std.actor` (not `define module actor`).
 The optional runtime **profile** name `atto.runtime.actor` is a separate
 capability gate, not an importable alias or an implicit source namespace.
 See `atto-platform-conformance#320` for the eleven-backend parity contract.
-The current file is `stdlib/actor/policy.atto`. This is an owned compiler-local
-implementation; there is no shared source-SHA parity requirement.
+The current file is `stdlib/actor/policy.atto`. It is a
+pinned copy from atto-common-source (see `vendor/atto-stdlib/lock.json`):
+a file of plain functions, without a namespace header of its own.
 
 ## Implemented now (pure policy, not privileged operations)
 

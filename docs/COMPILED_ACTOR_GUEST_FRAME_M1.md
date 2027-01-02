@@ -2,11 +2,14 @@
 
 **Status:** authored integration acceptance, stacked on Wasm #417. NOT_EXECUTED until an independently authenticated source compiler is available and actual Node/Clang guest tests execute on the exact PR head. No Java/LLVM/Wasm three-backend parity certification is implied.
 
+> **Update, 2026-12-31:** the LLVM compiler now emits its M2 frame, `@atto.wasm.actor.scalar.frame.v1`, with exactly one
+> cell for the message and one for each actor field. The gate checks that frame. The 64-slot layout below is historical.
+
 ## Dependency and scope
 
 LLVM source [#1546](https://github.com/ores-truffle-oreslang/oreslang-source.llvm/pull/1546) adds private [64 x i64] guest frame storage to the restricted wasm32 scalar `on_message` codegen. The guest frame is in each compiled actor's **own WebAssembly.Instance linear memory**, distinct from the existing Worker-side managed `ActorArena`. The LLVM codegen still maintains a transient value cache on the Wasm engine's own function activation.
 
-The Wasm test `tests/compiled-actor-guest-frame-m1.test.mjs` pins canonical `.atto` actor source bytes to existing legacy `.ores` fixture Git blob `adfc0b43463d7ce92d32a4b1b63602f91e527329` and explicitly requires:
+The Wasm test `tests/compiled-actor-guest-frame-m1.test.mjs` pins canonical `.atto` actor source bytes to existing legacy `.ores` fixture Git blob `5d5ac191591e7c60628e159cf126bc43efc5c0fd` and explicitly requires:
 
 1. A real absolute-path `oreslang-llvmc`, exact executable SHA-256, independently verified LLVM source HEAD **and tree SHA**. An asserted source SHA alone is not provenance: source/binary relationship requires a separately authenticated trusted build.
 2. Actual frontend compilation of unchanged `.atto` actor with `--target=wasm32`. Generated LLVM IR must contain private [64 x i64] frame slots, checked depth, a volatile scalar frame write/read, cleanup and no legacy `message.slot` native alloca.

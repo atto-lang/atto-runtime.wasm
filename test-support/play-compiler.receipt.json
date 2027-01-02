@@ -1,0 +1,18 @@
+{
+  "schema": "oreslang.browser.compiler.vendor.v1",
+  "source_repository": "atto-lang/atto-source.rs",
+  "source_path": ".",
+  "output_targets": [
+    "wasm",
+    "javascript"
+  ],
+  "source_head": "6b1c6785a51022f503fc06229301f8cf3f2b0e90",
+  "source_tree": "ca5b97eef593bbe82671312254cdfdc51672adfc",
+  "toolchain": "rustc 1.85.1 (4eb161250 2025-03-15)",
+  "target": "wasm32-unknown-unknown",
+  "compiler_abi": 2,
+  "guest_abi": "atto.browser.guest.v2",
+  "compiler_sha256": "3cf6f4c654b5454f21f49b5d765389b64bfd68d9bf112850cc6b79ea9877e4bd",
+  "compiler_bytes": 3737233,
+  "same_bytes_as": "atto-lang/atto-lang.github.io play/public/atto_compiler.wasm"
+}

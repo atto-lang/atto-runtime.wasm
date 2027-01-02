@@ -138,6 +138,42 @@ This is the canonical home of the AttoLang WebAssembly integration and host runt
 - Tail-call opcodes `return_call` and `return_call_indirect` are rejected with `WASM_TAIL_CALL_FEATURE_UNSUPPORTED` before engine validation; this is a feature gate, not portable tail-call optimization.
 - Preserve fail-closed diagnostics and atomic publication safety: a rejected or unapproved guest must not acquire a release pointer or appear as a verified artifact.
 
+## Standalone actor request and reply in a Node Worker
+
+Use Node 22+ and build the Rust nominal compiler from its locked checkout.
+Keep the compiler, conformance and runtime commit and tree IDs with the
+artifact digests. Run these commands from this runtime checkout.
+
+```sh
+cargo build --locked --manifest-path ../atto-source.rs/nominal/wasm/Cargo.toml
+bin=../atto-source.rs/nominal/wasm/target/debug/atto-nominal-wasm
+source=../atto-platform-conformance/fixtures/actor-api-v1/deadline.atto
+out="$(mktemp -d)/deadline.wasm"
+"$bin" "$source" -o "$out"
+sha256sum "$bin" "$source" "$out"
+node scripts/run-actor-api-worker-v1.mjs "$out" "$(sha256sum "$out" | cut -d' ' -f1)"
+node --test tests/actor-api-worker-v1.test.mjs
+```
+
+The command reports the actual i64 result as a decimal string and the
+`atto.actor-api-worker-v1` admission record. The deadline guest should
+return `42` with one clock import. The embedding API
+`run_actor_api_guest(bytes, {expectedSha256, signal, timeoutMs})` returns a
+BigInt. Each invocation runs a whole program in a fresh Worker with its own
+private memory. The compiled program owns the synchronous local actor turns.
+JavaScript validates, supplies the optional `atto.monotonic_ns` clock and
+terminates the Worker. It cannot provide the guest's reply or mailbox logic.
+
+This profile admits modules up to 1 MiB, at most 16 initial and 4096 maximum
+64 KiB pages, and `memory.copy` within the single private memory. Four slots
+are shared with the scalar runner per module instance. Results, cancellation
+and deadlines (5 s default, 30 s maximum) retain their slot until confirmed
+Worker exit. A failed termination retains the slot. Enforce any aggregate
+process or tenant limit separately. These tests cover host overload and
+memory separation between programs. Concurrent in-program mailbox saturation
+and per-actor isolation within a single program remain unverified.
+Node/V8 can JIT and collect garbage. This path supplies no native AOT evidence.
+
 ## Local host tests and independently pinned guest tests
 
 Requires Node 22+, Clang with wasm32 target support and LLD for relevant tests.

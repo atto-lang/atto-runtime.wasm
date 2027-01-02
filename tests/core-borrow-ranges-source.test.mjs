@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync,lstatSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {runInNewContext} from "node:vm";
+import {classic_form} from "./classic_form.mjs";
 
 if (process.env.ATTO_REQUIRE_COMPILER_GUEST === "1" ||
     process.env.ATTO_REQUIRE_NATIVE_GUEST === "1") {
@@ -33,7 +34,7 @@ assert.equal(contract.status,"CANDIDATE_SOURCE_MODEL_ONLY_NOT_COMPILED");
 assert.equal(contract.vectors.length,64);
 assert.equal(Object.keys(contract.api).length,6);
 function compileRestricted(src) {
-  let text=src.replace(/\/\/[^\n]*/g,"")
+  let text=classic_form(src)
     .replace(/^\s*define module borrow_ranges as\s*$/m,"")
     .replace(/^\s*end\s*$/m,"");
   const fn=/^\s*pub fnc ([a-z_][a-z0-9_]*)\(([\s\S]*?)\): bool \{([\s\S]*?)^\s*\}/gm;
@@ -99,12 +100,12 @@ test("seven mutation negatives reject unsafe core loan decisions and host escape
   const edits=[
     ["return length_bytes <= region_bytes - start_bytes;",
      "return length_bytes < region_bytes - start_bytes;"],
-    ["if !range_fits(region_bytes, left_start, left_length) then return true; fi",
-     "if !range_fits(region_bytes, left_start, left_length) then return false; fi"],
+    ["if !range_fits(region_bytes, left_start, left_length) do return true; fi",
+     "if !range_fits(region_bytes, left_start, left_length) do return false; fi"],
     ["return !ranges_overlap(region_bytes, left_start, left_length, right_start, right_length);",
      "return ranges_overlap(region_bytes, left_start, left_length, right_start, right_length);"],
-    ["if writer_held || queued_writers != 0 then return false; fi",
-     "if writer_held && queued_writers != 0 then return false; fi"],
+    ["if writer_held || queued_writers != 0 do return false; fi",
+     "if writer_held && queued_writers != 0 do return false; fi"],
     ["return active_readers == 0 && !writer_held;",
      "return active_readers >= 0 && !writer_held;"],
     ["return owner_live && active_readers == 0 && !writer_held;",

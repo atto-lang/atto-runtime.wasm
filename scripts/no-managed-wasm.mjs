@@ -9,6 +9,16 @@
  * ownership/drop proofs remain separate requirements.
  */
 export function assertNoManagedWasm(bytes) {
+  check_instructions(bytes, false);
+}
+
+// The standalone nominal compiler copies owned records between regions of
+// memory 0. Only this profile can import the clock used by timed requests.
+export function check_actor_api_instructions(bytes) {
+  check_instructions(bytes, true);
+}
+
+function check_instructions(bytes, actor) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 8 ||
       ![0, 97, 115, 109, 1, 0, 0, 0].every((x, i) => bytes[i] === x)) {
     throw Error("no-managed-Wasm: invalid core module header");
@@ -103,7 +113,10 @@ export function assertNoManagedWasm(bytes) {
       return op;
     }
     if (op === 0xfc) {
-      if (u32(end) > 7) deny("non-scalar extended instruction forbidden");
+      const operation = u32(end);
+      if (actor && operation === 10) {
+        if (u32(end) !== 0 || u32(end) !== 0) deny("memory.copy requires memory 0");
+      } else if (operation > 7) deny("non-scalar extended instruction forbidden");
       return op;
     }
     if ((op <= 0x0b) || op === 0x0f ||
@@ -111,7 +124,14 @@ export function assertNoManagedWasm(bytes) {
         (op >= 0x45 && op <= 0xc4)) return op;
     deny("unsupported instruction opcode 0x" + op.toString(16));
   };
-  let sawType = false, sawCode = false;
+  let sawType = false, sawCode = false, sawClock = false;
+  const clock_types = new Set();
+  const expect_name = (end, name) => {
+    if (u32(end) !== name.length || end - at < name.length) deny("unexpected clock import");
+    for (let i = 0; i < name.length; ++i) {
+      if (bytes[at++] !== name.charCodeAt(i)) deny("unexpected clock import");
+    }
+  };
   while (at < bytes.length) {
     const id = bytes[at++];
     const size = u32(bytes.length);
@@ -121,7 +141,14 @@ export function assertNoManagedWasm(bytes) {
     // separate host import/table/start guard. Never let an unsupported
     // managed-ref-bearing section bypass standalone preflight.
     if (id > 13) deny("unknown extension section not admitted");
-    if ([2, 4, 8, 9, 13].includes(id))
+    if (actor && id === 2) {
+      if (sawClock || u32(end) !== 1) deny("only one actor clock import is allowed");
+      expect_name(end, "atto");
+      expect_name(end, "monotonic_ns");
+      if (bytes[at++] !== 0 || !clock_types.has(u32(end)) || at !== end)
+        deny("expected atto.monotonic_ns function () -> i64");
+      sawClock = true;
+    } else if ([2, 4, 8, 9, 13].includes(id))
       deny("host import, table, start, element or tag section forbidden");
     if (id === 1) {
       if (sawType) deny("duplicate type section");
@@ -137,6 +164,7 @@ export function assertNoManagedWasm(bytes) {
         for (let j = 0; j < params; j++) numericType(end);
         const results = u32(end);
         if (results > end - at) deny("invalid function result count");
+        if (actor && params === 0 && results === 1 && bytes[at] === 0x7e) clock_types.add(i);
         for (let j = 0; j < results; j++) numericType(end);
       }
       if (at !== end) deny("malformed scalar type section");

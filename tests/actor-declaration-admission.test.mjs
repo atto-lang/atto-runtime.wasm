@@ -227,8 +227,8 @@ test('long modifier prefix cannot bypass unsupported scalar actor/enum gates',()
 test("Wasm HTTP actor alias and two-level concurrency reject before compilation", () => {
   for (const source of [
     "define serial http actor Endpoint as end",
-    "define http actor Endpoint as int requestConcurrency = 1; int messageConcurrency = 1; end",
-    "define http actor Endpoint as int requestConcurrency = 3; int messageConcurrency = 4; end",
+    "define http actor Endpoint as int request_concurrency = 1; int message_concurrency = 1; end",
+    "define http actor Endpoint as int request_concurrency = 3; int message_concurrency = 4; end",
     "define pub serial http actor Endpoint as end",
     "pub define http actor Endpoint as end",
     "define pub shared http actor Endpoint as end",
@@ -274,8 +274,8 @@ test("shared Rust/JS/.NET HTTP actor .atto fixture has exact Git blob and fails 
   const fixture = readFileSync(new URL("./fixtures/http-actor-unsupported.atto", import.meta.url));
   const originalBlob = createHash("sha1")
     .update("blob " + fixture.length + "\0").update(fixture).digest("hex");
-  assert.equal(originalBlob, "878b8a8f6efd126ef2a09a3b6da165000345becc");
-  assert.equal(fixture.byteLength, 94);
+  assert.equal(originalBlob, "2bc8301d57b6ded312c5de09fa42431fed0013f1");
+  assert.equal(fixture.byteLength, 96);
   assert.throws(() => rejectUnsupportedActorThreadSource(fixture),
     /HTTP_ACTOR_BACKEND_UNSUPPORTED/);
 });
@@ -283,8 +283,8 @@ test("shared Rust/JS/.NET HTTP actor .atto fixture has exact Git blob and fails 
 test("canonical byte-pinned HTTP actor .atto inputs fail closed in Wasm source bridge",()=>{
  const entries=[
    ["serial-1x1.atto","7564a770934d2374ec5166a353c2c9bb3c383bdf"],
-   ["explicit-1x1.atto","d2e5ebaffaaa26bfe6e117aaa8b36a6eb33937e1"],
-   ["unsupported-3x4.atto","6987e72d70ae509522f7e050a494c0aef721a653"]
+   ["explicit-1x1.atto","b5cb80ba4e7653674dfd8440abb7b194f28cda28"],
+   ["unsupported-3x4.atto","a88f89c55eb5051f85964c15ad5d220e10501a87"]
  ];
  for(const [file,blobSha] of entries) {
    const data=readFileSync(new URL("./fixtures/http-actor-v1/"+file,import.meta.url));

@@ -2,7 +2,7 @@
 
 ## Backend integration
 
-The browser tenant loader now validates the new spawn and startup signatures together. The scheduler passes the typed operands to a private instance before publishing the actor. The ordinary no-input ABI remains available. Eight targeted Node tests passed locally.
+The browser tenant loader now validates the new spawn and startup signatures together. The scheduler passes the typed operands to a private instance before publishing the actor. The ordinary no-input ABI remains available. An import lookup uses its own signature reader so local entry validation remains independent of the spawn import index.
 
 Run from the checkout root.
 
@@ -16,4 +16,4 @@ The Node driver checks browser admission, private memories and turn counts. The 
 
 Use only trusted, locally generated modules from the RS actor init profile. Run the parity suite with `--targets rs` to exercise both hosts on the same artifact. Pass `--supervised` only for the linked counter with one signed decimal mail per line.
 
-See [the proposed contract](https://github.com/atto-lang/atto-spec/pull/1181) and [shared cases](https://github.com/atto-lang/atto-spec/pull/1182). The matching branch in atto-lang/atto-compilers-parity-testing is `feature/actor-init-int-v1`. Run `python3 actor-init/verify.py --targets rs` from that checkout with sibling repositories. The runner checks shared files for drift.
+See the [startup contract](https://github.com/atto-lang/atto-spec/pull/1394) and the [parity suite](https://github.com/atto-lang/atto-platform-conformance/pull/2694). From `harness/compiler-parity` run `python3 actor-init/native.py --fetch --root /tmp/atto-rs-checkouts --targets rs` with a new checkout directory. The browser development host recreates a child from inputs on failure. Restoring committed state remains open.

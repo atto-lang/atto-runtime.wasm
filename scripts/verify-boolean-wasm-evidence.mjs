@@ -34,11 +34,11 @@ export const BOOLEAN_SOURCE_SHA256 = Object.freeze({
   "not-integer":"7a5f492789a414c7603c7d254c7aba87593ac246723dab6e6c01808f66db4ea7"
 });
 const WASM_REPOSITORY_ID = 1419858954;
-const LLVM_HEAD = 'b83f540269a256e549cc9160b6b43bf37d33fb0f';
-const LLVM_TREE = '26e85b258061b206e4a145825df6dfe11065a499';
-const REFERENCE_BLOB = '80056fbf9d67e3fb37a052652398c2dc3796540b';
+const LLVM_HEAD = 'aba64289daf8f2e987aaf82711b96bbad78000b6';
+const LLVM_TREE = '86c176a4b33f0d3a20a9673d9b67341f9ea683ea';
+const REFERENCE_BLOB = 'b6b40fdbde2a71cc85c668ed29d9811a46d4209f';
 const WASM_REPO = 'ores-truffle-oreslang/oreslang-source.wasm';
-const LLVM_REPO = 'ores-truffle-oreslang/oreslang-source.llvm';
+const LLVM_REPO = 'atto-lang/atto-source.llvm';
 const requiredSteps = Object.freeze([
   'Require authorized private LLVM read access',
   'Check out Wasm backend',

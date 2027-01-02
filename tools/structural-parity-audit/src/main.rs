@@ -1,4 +1,4 @@
-use oreslang_structural_parity_audit::{check, require_parity, self_test};
+use oreslang_structural_parity_audit::{check, require_parity, self_test, v2};
 use std::env;
 use std::path::PathBuf;
 
@@ -15,14 +15,19 @@ fn run() -> Result<(), String> {
         "--self-test" => {
             let count = self_test(&root)?;
             println!("OK: {count} adversarial parity-inventory mutations rejected");
+            let count = v2::self_test(&root)?;
+            println!("OK: {count} adversarial tuple-v2 mutations rejected");
         }
         "--check" => {
             let count = check(&root)?;
             println!("OK: {count} mandatory cases, 5 backends and Git-blob pin intact");
+            let count = v2::check(&root)?;
+            println!("OK: {count} tuple-v2 cases, 5 backends and Git-blob pins intact");
             println!("STATUS: inventory-only; all five backends NOT AT PARITY");
         }
         "--require-parity" => {
             check(&root)?;
+            v2::check(&root)?;
             return require_parity();
         }
         _ => return Err(format!("unsupported audit mode: {mode}")),

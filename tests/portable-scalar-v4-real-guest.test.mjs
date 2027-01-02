@@ -69,7 +69,7 @@ async function guest(t,x,kind,returnKeyword="return"){
       env:{PATH:process.env.PATH??"/usr/bin:/bin",LANG:"C.UTF-8",LC_ALL:"C.UTF-8"}});
     assertNativeFrontendRejection(result);
     let independent = null;
-    if (x.id === "bool-double-caret") {
+    if (x.id === "bool-arithmetic") {
       // Match the production bridge's staged basename and compiler flags.
       const staged = join(dir,"source.atto");
       await writeFile(staged,bytes,{flag:"wx",mode:0o400});
@@ -112,7 +112,9 @@ for(const x of corpus.positive) test("Wasm v5 positive "+x.id,t=>guest(t,x,"posi
 for(const x of corpus.compile_reject) test("Wasm v5 compiler reject "+x.id,t=>guest(t,x,"compile_reject"));
 for(const x of corpus.checked_overflow) test("Wasm v5 overflow trap "+x.id,t=>guest(t,x,"checked_overflow"));
 test("Wasm v5 statement-leading caret return",t=>guest(t,{id:"prefix-caret-return",expression:"40 + 2",expected:"42"},"positive","^"));
-test("Wasm v5 Boolean double-caret is not integer XOR",t=>guest(t,{id:"bool-double-caret",expression:"true ^^ false"},"compile_reject"));
+test("Wasm v5 Boolean double-caret is exclusive or",t=>guest(t,{id:"bool-double-caret",expression:"if true ^^ false then 42 else 0 fi",expected:"42"},"positive"));
+test("Wasm v5 Boolean double-caret of equals is false",t=>guest(t,{id:"bool-double-caret-equal",expression:"if true ^^ true then 0 else 42 fi",expected:"42"},"positive"));
+test("Wasm v5 Boolean arithmetic is a type error",t=>guest(t,{id:"bool-arithmetic",expression:"true + 1"},"compile_reject"));
 test("Wasm v5 spaced caret is not integer XOR",t=>guest(t,{id:"spaced-carets",expression:"11 ^ ^ 4"},"compile_reject"));
 test("required v5 parity never skips missing compiler",()=>{
   if(required) assert.ok(compiler&&compilerSha256,"required compiler identity missing");

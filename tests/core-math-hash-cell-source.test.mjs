@@ -1,20 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createHash} from "node:crypto";
 import {readFile, lstat} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import {assertScalarSourceHasNoImports} from "../scripts/compile-ores.mjs";
 
 // Pure source snapshot gate, not a guest proof; no fallback on missing compiler.
-const expected = Object.freeze({
-  "math": "dc8c4f16f2b96639951cc63b5c92eb9ac4814db6",
-  "hash": "85b6f087a1e7a1b7e775d9ee5c89734fcf5eb98f",
-  "cell": "0a53733d981a7f9beaf7a3fbbe5a2cc27b1c07c6"
-});
-function gitBlob(bytes) {
-  return createHash("sha1").update(Buffer.from("blob " + bytes.length + "\0"))
-    .update(bytes).digest("hex");
-}
+const names = ["math", "hash", "cell"];
 function step(s, b) {
   if (!Number.isInteger(s) || s < 0 || s >= 1000000007 ||
       !Number.isInteger(b) || b < 0 || b > 255) return -1;
@@ -22,13 +13,14 @@ function step(s, b) {
   while (value>=1000000007) value-=1000000007;
   return value;
 }
-test("owned math/hash/cell sources are exact pinned regular .atto UTF-8", async () => {
-  for (const [name, digest] of Object.entries(expected)) {
+test("math/hash/cell are exact copies of the pinned shared files", async () => {
+  for (const name of names) {
     const file=fileURLToPath(new URL("../library/atto.core/" + name + ".atto", import.meta.url));
     const stat=await lstat(file);
     assert.ok(stat.isFile() && !stat.isSymbolicLink() && stat.size>0 && stat.size<=1048576);
     const bytes=await readFile(file);
-    assert.equal(gitBlob(bytes), digest, name + ": source drift");
+    const pinned=await readFile(new URL("../vendor/atto-stdlib/upstream/stdlib/core/" + name + ".atto", import.meta.url));
+    assert.ok(bytes.equals(pinned), name + ": source drift");
     const source=new TextDecoder("utf-8", {fatal:true}).decode(bytes);
     assert.ok(!source.includes("\0") && !source.startsWith("\uFEFF"));
     assert.match(source,new RegExp("define module "+name+" as"));

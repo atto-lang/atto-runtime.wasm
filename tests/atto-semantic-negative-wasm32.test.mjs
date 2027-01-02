@@ -2,6 +2,7 @@ import {cleanupRealCompilerWorkspace} from '../scripts/cleanup-real-compiler.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {mkdtemp,writeFile,readFile,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -13,27 +14,27 @@ import {semanticCompilerRejection} from '../src/oresllm-compiler-evidence.mjs';
 // prove an independent Wasm frontend. All source bytes mirror Java+LLVM.
 const cases=[
   ['removed-modulo','pub fnc main(): int { return 9 % 2; }\n',
-    '45d5794870e93074d9b11b90833a849e96aaa4c1',/noncanonical.*%|legacy % operator/i,'SEMANTIC_REJECT'],
+    '45d5794870e93074d9b11b90833a849e96aaa4c1',/'%' is reserved/i,'SEMANTIC_REJECT'],
   ['removed-caret','pub fnc main(): int { return 2 ^ 3; }\n',
-    '6889c7e83c8d94b906fbfe78723caee9580da6aa',/(\^|caret).*(operator|removed)|(operator|removed).*(\^|caret)/i,'SEMANTIC_REJECT'],
-  ['removed-double-caret','pub fnc main(): int { return 2 ^^ 3; }\n',
-    '7ee99948018e927cce74c9ad0edc1975e4251689',/(\^\^|double caret).*(operator|removed)|(operator|removed).*(\^\^|double caret)/i,'SEMANTIC_REJECT'],
+    '6889c7e83c8d94b906fbfe78723caee9580da6aa',/'\^' is reserved/i,'SEMANTIC_REJECT'],
   ['type-first-reassignment','pub fnc main(): int { int x = 7; x = 8; return x; }\n',
-    'b118f53e68565dcb9e6acd58deb8ee47dca67606',null,'UNSUPPORTED_NOT_SEMANTIC_PROOF'],
+    'b118f53e68565dcb9e6acd58deb8ee47dca67606',/E_IMMUTABLE_REBIND/i,'SEMANTIC_REJECT'],
   ['typed-const-reassignment','pub fnc main(): int { const int x = 7; x = 8; return x; }\n',
-    '784ebd47a50211e6f00cb732cc74319ed1e58fac',null,'UNSUPPORTED_NOT_SEMANTIC_PROOF'],
-  ['legacy-async-modifier',
-    '// Legacy async is forbidden for functions; use suspends instead.\nasync fnc main(): int {\n  return 0;\n}\n',
-    '26d392c8f609a730e81b503d9495de7e29b46755',/async.*(modifier|forbidden|unsupported|removed)/i,'SEMANTIC_REJECT'],
+    '784ebd47a50211e6f00cb732cc74319ed1e58fac',/E_IMMUTABLE_REBIND/i,'SEMANTIC_REJECT'],
+  // async is an alias of susp (atto-spec, 2026-12-31), so this is a missing
+  // lowering here and not a language error.
+  ['async-entrypoint','async fnc main(): int {\n  return 0;\n}\n',
+    '636ebeb6ca4ab5041b6b6f7fce71d364d9d359fe',null,'UNSUPPORTED_NOT_SEMANTIC_PROOF'],
   ['critical-suspends-modifier',
     '// A critical function must never carry a suspending modifier.\ncritical suspends fnc main(): int {\n  return 0;\n}\n',
-    '6be781ff89f9ebc48ee5870d3401943d50b0f9db',/critical.*suspends.*(modifier|forbidden|invalid|unsupported)/i,'SEMANTIC_REJECT'],
+    '6be781ff89f9ebc48ee5870d3401943d50b0f9db',/critical body cannot suspend/i,'SEMANTIC_REJECT'],
   ['suspends-critical-modifier',
     '// Reversing the illegal modifiers must be rejected too.\nsuspends critical fnc main(): int {\n  return 0;\n}\n',
-    'c8bb7c921749f06e9d187a6dfbd71685952e3d88',/(critical.*suspends|suspends.*critical).*(modifier|forbidden|invalid|unsupported)/i,'SEMANTIC_REJECT'],
+    'c8bb7c921749f06e9d187a6dfbd71685952e3d88',/critical body cannot suspend/i,'SEMANTIC_REJECT'],
 ];
 const positives=[
   ['canonical-add','pub fnc main(): int { return 40 + 2; }\n',42n],
+  ['integer-xor','pub fnc main(): int { return 2 ^^ 3; }\n',1n],
   ['canonical-multiply','pub fnc main(): int { return 7 * 6; }\n',42n],
   ['ignored-comment','pub fnc main(): int { /* async critical suspends % ^ ^^ */ return 42; }\n',42n]
 ];
@@ -49,12 +50,12 @@ function acceptedSemanticDiagnostic(message,pattern){
   const lines=message.toLowerCase().replace(/\\r\\n|\\n|\\r/g,'\n').split(/\r\n|\r|\n/);
   if(lines.some(line=>/unexpected token|invalid character|internal error|unknown symbol|stack overflow/i.test(line))) return false;
   return lines.some(line=>!/^\s*(?:note|help|hint|warning|info)\s*:/i.test(line)&&
-    pattern.test(line)&&/error|reject|invalid|unsupported|forbidden|removed/i.test(line));
+    pattern.test(line)&&/error|reject|invalid|unsupported|forbidden|removed|oreslang-llvmc:/i.test(line));
 }
 
-test('eight canonical negative .atto Git blobs and evidence stages are pinned',()=>{
-  assert.equal(cases.length,8);
-  assert.equal(new Set(cases.map(x=>x[0])).size,8);
+test('seven canonical negative .atto Git blobs and evidence stages are pinned',()=>{
+  assert.equal(cases.length,7);
+  assert.equal(new Set(cases.map(x=>x[0])).size,7);
   assert.equal(cases.filter(x=>x[4]==='SEMANTIC_REJECT').length,6);
   for(const [id,source,blob,oracle,stage] of cases) {
     assert.equal(sha1(Buffer.from(source)),blob,id);
@@ -71,12 +72,12 @@ test('a wrong-stage compiler error cannot masquerade as a semantic denial',()=>{
     assert.equal(acceptedSemanticDiagnostic('note: '+id,oracle),false);
     if(oracle) {
       const diagnostic={
-        'removed-modulo':'error: noncanonical % operator',
-        'removed-caret':'error: caret operator removed',
-        'removed-double-caret':'error: double caret operator removed',
-        'legacy-async-modifier':'error: async modifier forbidden',
-        'critical-suspends-modifier':'error: critical suspends modifier forbidden',
-        'suspends-critical-modifier':'error: suspends critical modifier forbidden'
+        'removed-modulo':"error: '%' is reserved",
+        'removed-caret':"error: '^' is reserved",
+        'type-first-reassignment':'error: E_IMMUTABLE_REBIND: cannot reassign',
+        'typed-const-reassignment':'error: E_IMMUTABLE_REBIND: cannot reassign',
+        'critical-suspends-modifier':'error: native critical body cannot suspend',
+        'suspends-critical-modifier':'error: native critical body cannot suspend'
       }[id];
       assert.ok(diagnostic && oracle.test(diagnostic),id);
       assert.equal(acceptedSemanticDiagnostic(diagnostic,oracle),true);
@@ -116,16 +117,25 @@ for(const [id,source,blob,oracle,stage] of cases){
     const {input,output}=await scratch(t,source);
     const bytes=await readFile(input);
     assert.equal(sha1(bytes),blob);
+    // The bridge screens some of these before it starts the compiler, so ask
+    // the compiler itself for the evidence.
+    const direct=spawnSync(resolve(compiler),['--target=wasm32',input],
+      {encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
+    assert.ifError(direct.error);
+    assert.equal(direct.signal,null,id);
+    assert.equal(direct.status,1,id+': the compiler must reject this source');
+    assert.equal(direct.stdout,'',id+': rejected source emitted IR');
+    assert.match(direct.stderr,/^oreslang-llvmc: /,id);
+    if(stage==='SEMANTIC_REJECT')
+      assert.ok(acceptedSemanticDiagnostic(direct.stderr,oracle),
+        id+': generic or unrelated compiler diagnostic must not count');
     await assert.rejects(()=>compileOresToWasm({
       compiler:resolve(compiler),compilerSha256:pin,
       source:input,output,environment:'browser',publication:'atomic'
     }),error=>{
-      assert.equal(semanticCompilerRejection(error),true,
-        id+': missing compiler rejection; infrastructure error is not parity');
-      if(stage==='SEMANTIC_REJECT') {
-        assert.ok(acceptedSemanticDiagnostic(String(error.stderr??error.message??''),oracle),
-          id+': generic or unrelated compiler diagnostic must not count');
-      }
+      assert.ok(semanticCompilerRejection(error)||
+        /E_IMMUTABLE_REBIND|^(?:ATTO_REMOVED_OPERATOR|E_CALLABLE_MODIFIERS|E_SUSPENDS_UNSUPPORTED): /.test(error.message),
+        id+': infrastructure error is not parity: '+error.message);
       return true;
     });
     await assert.rejects(stat(output),{code:'ENOENT'});

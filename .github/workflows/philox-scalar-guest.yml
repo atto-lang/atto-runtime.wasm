@@ -28,16 +28,16 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse 'HEAD^{tree}'
-          test "$(git hash-object tests/fixtures/philox-word-at-v1.atto)" = 87e0e295357af9839ed45a8fa628abdfa2930495
-          test "$(git hash-object tests/fixtures/philox-word-at-scalar-v1.atto)" = 7e03375e36d445e95aea88aca7f337001c19e1b8
+          test "$(git hash-object tests/fixtures/philox-word-at-v1.atto)" = 500cbc027458e0b548e4b2118e6050b7ba016f54
+          test "$(git hash-object tests/fixtures/philox-word-at-scalar-v1.atto)" = 619ab1010480f05c1f3fed6fa03e30965a01540a
           export GIT_TERMINAL_PROMPT=0
           work="$(mktemp -d "$RUNNER_TEMP/philox.XXXXXXXX")"
           trap 'rm -rf -- "$work"' EXIT
           git init "$work/llvm"
-          git -C "$work/llvm" -c credential.helper= -c http.extraHeader= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.llvm.git 6e5fa3c4dfb7aa3c59c735a8012eccbdc910037c
+          git -C "$work/llvm" -c credential.helper= -c http.extraHeader= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.llvm.git 014560d5531dc168dd8a0b28ee6e2ad1b7b2e532
           git -C "$work/llvm" checkout --detach FETCH_HEAD
-          test "$(git -C "$work/llvm" rev-parse HEAD)" = 6e5fa3c4dfb7aa3c59c735a8012eccbdc910037c
-          test "$(git -C "$work/llvm" rev-parse 'HEAD^{tree}')" = 78e62fb95f0dec906f1c4a2ea950a5b74598dc2b
+          test "$(git -C "$work/llvm" rev-parse HEAD)" = 014560d5531dc168dd8a0b28ee6e2ad1b7b2e532
+          test "$(git -C "$work/llvm" rev-parse 'HEAD^{tree}')" = af2bef6198f50f4d9e78855e0bad3a9aab421a8d
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang clang-18 libclang-rt-18-dev-wasm32 llvm-dev lld cmake ninja-build
           cmake -G Ninja -S "$work/llvm" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DLLVM_DIR="$(llvm-config --cmakedir)"

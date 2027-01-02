@@ -1,13 +1,13 @@
 {
   "schema": "backend-local-atto-library-policy-v1",
   "status": "proposed-cases-only; NOT_EXECUTED by native Atto compiler",
-  "notice": "No shared-source or identical-capacity-floor requirement across backend implementations",
+  "notice": "The source files are pinned copies from atto-common-source",
   "source_paths": [
     "stdlib/core/byte_budget.atto",
     "stdlib/alloc/capacity_plan.atto",
     "stdlib/std/stream_watermarks.atto"
   ],
-  "capacity_floor": 4,
+  "capacity_floor": 8,
   "cases": [
     {
       "fn": "can_fit_bytes",
@@ -79,7 +79,7 @@
         1,
         20
       ],
-      "expected": 4
+      "expected": 8
     },
     {
       "fn": "next_capacity",

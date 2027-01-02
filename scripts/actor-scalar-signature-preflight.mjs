@@ -2,7 +2,7 @@
 // This is NOT a Wasm guest, authenticated package proof or runtime authority.
 import {lexicalTokensForPreflight} from './atto-template-preflight-tokens.mjs';
 import {rejectRawSourceControls} from '../src/raw-source-control-policy.mjs';
-const reserved=new Set('actor as async await bool borrow break case catch class const continue contract copy critical declare define defer else end enum false fnc for guard if implements import int let match mtd mut namespace null pub private receive recover return routine rt select self share state struct suspends take then trait true type use val void while panic raise throw trap init send endWithCleanup tear_down handle_state on_panic on_throw on_throws on_raise on_recover on_start on_stop on_restart unsafe and or xor in dyn'.split(' '));
+const reserved=new Set('actor as async await bool borrow break case catch class const continue contract copy critical declare define defer else end enum false fnc for guard if implements import int let match mtd mut namespace null pub private receive recover return routine rt select self share state struct suspends take then trait true type use val void while panic raise throw trap init send end_with_cleanup tear_down handle_state on_panic on_throw on_throws on_raise on_recover on_start on_stop on_restart unsafe and or xor in dyn'.split(' '));
 const deny=reason=>{throw Error('WASM_ACTOR_SCALAR_HEADER: '+reason);};
 class Cursor {
   constructor(source) {

@@ -1,5 +1,5 @@
 import { snapshotGuestBytes } from './snapshot-guest-bytes.mjs';
-import { assertCoreI64Entry, coreFunctionSignature } from '../scripts/core-i64-abi.mjs';
+import { assertCoreI64Entry, coreFunctionSignature, coreImportSignature } from '../scripts/core-i64-abi.mjs';
 import { fixed_memory_pages, actor_names, MAX_WASM_BYTES as MAX_BYTES } from './wasm-profile.mjs';
 
 // Validate a Rust-compiler-produced browser guest before giving it to the
@@ -10,7 +10,8 @@ export const MAX_WASM_BYTES = MAX_BYTES;
 export const ALLOWED_ATTO_IMPORTS = Object.freeze([
   'print_i64','print_bool','print_str','print_newline','print_f64','actor_spawn','actor_spawn_init','actor_send'
 ]);
-export function admit_browser_guest(input) {
+/** The checks that every guest has to pass: size, validity, memory and imports. */
+export function admitted_module(input) {
   // Snapshot with native buffer slots: no user getters, proxies, or shared
   // backing can change the bytes between validation, hashing and execution.
   let owned;
@@ -29,6 +30,10 @@ export function admit_browser_guest(input) {
       throw new Error('E_WASM_IMPORT: '+item.module+'.'+item.name);
     }
   }
+  return {bytes:owned,module,imports,pages};
+}
+export function admit_browser_guest(input) {
+  const {bytes:owned,module,imports,pages}=admitted_module(input);
   const exports = WebAssembly.Module.exports(module);
   const entry = exports.find(x=>x.name==='main');
   if (entry?.kind !== 'function') throw new Error('E_WASM_MAIN');
@@ -48,7 +53,7 @@ export function admit_browser_guest(input) {
   if(startup>=0){
     if(!actors || types.length!==1 || imports.some((x,i)=>x.name==='actor_spawn' ||
         (x.name==='actor_spawn_init' && i!==startup)))throw Error('E_WASM_ACTOR_SIGNATURE');
-    const spawn=coreFunctionSignature(owned,null,startup);
+    const spawn=coreImportSignature(owned,startup);
     if(!spawn || spawn.results.length!==1 || spawn.results[0]!==0x7f ||
         spawn.params.length<2 || spawn.params.length>33 || spawn.params[0]!==0x7f ||
         spawn.params.slice(1).some(t=>t!==0x7e))throw Error('E_WASM_ACTOR_SIGNATURE');

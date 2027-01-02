@@ -1,0 +1,16 @@
+{
+  "schema": "atto.browser.task-runtime.vendor.v1",
+  "source_repository": "atto-lang/atto-lang.github.io",
+  "source_head": "11147ecf1af01705ae812fa56d697cd67cb0f512",
+  "source_tree": "500eace3e8f44aa309e5026d1439989e2170776b",
+  "files": {
+    "src/browser-task-scheduler.mjs": {
+      "source_path": "play/src/ores-scheduler.js",
+      "sha256": "75885d642e216a793c9b65b38e58c7eba8e7dc2eafbddd3b2d7904bc09debe55"
+    },
+    "src/browser-task-reactor.mjs": {
+      "source_path": "play/src/ores-reactor.js",
+      "sha256": "ecf2d8d79da55049625bdef397de0c26ddae73425991908f2dc453e2fbfbb81c"
+    }
+  }
+}

@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {mkdtemp, writeFile, readFile, rm, stat} from "node:fs/promises";
+import {mkdtemp, writeFile, readFile, stat} from "node:fs/promises";
 import {join, resolve, isAbsolute} from "node:path";
 import {tmpdir} from "node:os";
 import {compileOresToWasm, readBoundedRegularFile} from "../scripts/compile-ores.mjs";
+import {cleanupRealCompilerWorkspace} from "../scripts/cleanup-real-compiler.mjs";
 import {readAtomicRelease} from "../scripts/atomic-release.mjs";
 import {runIsolatedCoreGuest} from "../src/isolated-runner.mjs";
 
@@ -82,7 +83,7 @@ async function admitted(t) {
 }
 async function scratch(t, sourceBody) {
   const dir = await mkdtemp(join(tmpdir(), "ores-immutable-wasm-"));
-  t.after(() => rm(dir, {recursive: true, force: true}));
+  t.after(() => cleanupRealCompilerWorkspace(dir));
   const source = join(dir, "main.atto");
   const output = join(dir, "main.wasm");
   await writeFile(source, `define pub fnc main(): int { ${sourceBody} }\n`);
@@ -139,10 +140,20 @@ for (const [index, body] of negatives.entries()) {
     // eventually emit a resolved readonly/type/const diagnostic receipt.
   });
 }
-test("immutable-default unused initializer still traps in actual wasm guest", async t => {
+test("immutable-default constant overflow is refused at compile time", async t => {
   if (!await admitted(t)) return;
   const {source, output} = await scratch(t,
     "int unused = 9223372036854775807 + 1; return 7;");
+  await assert.rejects(compileOresToWasm({
+    compiler: resolve(compiler), compilerSha256: pin,
+    source, output, environment: "browser", publication: "atomic",
+  }), /oreslang-llvmc: E_CONST_OVERFLOW/);
+});
+
+test("immutable-default unused initializer still traps in actual wasm guest", async t => {
+  if (!await admitted(t)) return;
+  const {source, output} = await scratch(t,
+    "let int top = 9223372036854775807; int unused = top + 1; return 7;");
   const built = await compileOresToWasm({
     compiler: resolve(compiler), compilerSha256: pin,
     source, output, environment: "browser", publication: "atomic",

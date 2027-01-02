@@ -17,8 +17,7 @@ const functions = [
   "actor_reply_admissible"
 ];
 
-test("all actor policy APIs belong to std.actor namespace, not a module", () => {
-  assert.match(source, /^use namespace std\.actor;\s/);
+test("actor policy is a file of plain functions, not a module", () => {
   assert.match(smoke, /^\/\/[^\n]*\n\/\/[^\n]*\nuse namespace std\.actor\.smoke;/);
   assert.doesNotMatch(source, /\bdefine\s+(?:pub\s+)?module\b/);
   assert.doesNotMatch(source, /\b(?:native|extern|Java\.type|require\(|import\s+java)\b/);
@@ -32,9 +31,9 @@ test("all actor policy APIs belong to std.actor namespace, not a module", () => 
 });
 test("restart and physical stop policies remain fail-closed", () => {
   assert.match(source, /return pending <= maximum - requested;/);
-  assert.match(source, /if current >= 2147483647 then return -1;/);
-  assert.match(source, /if kind == 3 then return true;/);
-  assert.match(source, /if old_quiescent == false then return false;/);
+  assert.match(source, /if current >= 2147483647 do return -1;/);
+  assert.match(source, /if kind == 3 do return true;/);
+  assert.match(source, /if old_quiescent == false do return false;/);
   assert.match(source, /return physical_quiescent;/);
 });
 

@@ -6,6 +6,8 @@ on:
       - 'src/browser-tenant-*.mjs'
       - 'scripts/core-i64-abi.mjs'
       - 'tests/actor-init/**'
+      - 'tests/core-i64-import-aware.test.mjs'
+      - 'tests/actor-api-worker-v1.test.mjs'
       - '.github/workflows/actor-init-int-v1.yml'
 permissions:
   contents: read
@@ -30,4 +32,4 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
-          node --test tests/actor-init/startup.test.mjs tests/browser-tenant-actor-types.test.mjs tests/browser-tenant-main-i64.test.mjs
+          node --test tests/actor-init/startup.test.mjs tests/browser-tenant-actor-types.test.mjs tests/browser-tenant-main-i64.test.mjs tests/core-i64-import-aware.test.mjs tests/actor-api-worker-v1.test.mjs

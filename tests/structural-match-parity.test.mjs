@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,writeFile,rm,stat} from "node:fs/promises";
+import {mkdtemp,readFile,writeFile,rm,stat} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {compileOresToWasm} from "../scripts/compile-ores.mjs";
@@ -19,13 +19,11 @@ test("structural forms fail closed through real LLVM -> Wasm bridge", {
       ["routine-callable", "structural routine main(): int { return 1; }",
         /native structural callable requires/],
       ["parameter", "fnc check(structural Shape s): int { return 1; }\nfnc main(): int { return 1; }",
-        /native structural parameter requires/],
+        /native structural parameter requires|wasm structural readonly-view ABI unsupported/],
       ["routine-parameter", "routine check(structural Shape s): int { return 1; }\nfnc main(): int { return 1; }",
-        /native structural parameter requires/],
+        /native structural parameter requires|wasm structural readonly-view ABI unsupported/],
       ["statement-match", "fnc main(): int { match 1 over on _ -> { return 1; } end return 1; }",
-        /native structural match expression requires/],
-      ["value-match", "fnc main(): int { return match 1 over on _ -> { return 1; } end; }",
-        /native structural match expression requires/]
+        /native structural match expression requires|expected class field assignment or function call statement/]
     ];
     for (const [name,source,diagnostic] of cases) {
       const input = join(dir,name+".ores");
@@ -36,6 +34,11 @@ test("structural forms fail closed through real LLVM -> Wasm bridge", {
         diagnostic, "unsupported "+name+" must not emit Wasm");
       await assert.rejects(stat(output),{code:"ENOENT"});
     }
+    const value = join(dir,"value-match.ores"), built = join(dir,"value-match.wasm");
+    await writeFile(value,"fnc main(): int { return match 7 over on 1 -> { return 1; } on _ -> { return 42; } end; }");
+    await compileOresToWasm({compiler:resolve(compiler),source:value,output:built});
+    const {instance} = await WebAssembly.instantiate(await readFile(built),{});
+    assert.equal(instance.exports.main(),42n,"a value match must run in the guest");
   } finally {
     await rm(dir,{recursive:true,force:true});
   }

@@ -11,6 +11,10 @@ unchanged disclaimer, and the pinned Git blob hash of
 contracts/v1/STRUCTURAL_MATCH_V1.md. Parsing rejects duplicate JSON object keys
 at any depth and fails on malformed or oversized inputs.
 
+It also checks the positional tuple v2 contract in contracts/structural/v2: the
+30 ordered case IDs and outcomes, the target-only status, the backend list, and
+the pinned Git blob hashes of its README and cases.json.
+
 Run from the repository checkout:
 
     cargo test --manifest-path tools/structural-parity-audit/Cargo.toml --all-targets

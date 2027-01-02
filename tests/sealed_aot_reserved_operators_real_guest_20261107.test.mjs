@@ -34,13 +34,16 @@ const required = envMode === '1';
 // operator token. A valid negative receipt needs the intended semantic
 // decision on the SAME compiler-owned diagnostic line.
 const semanticPolicy = /(?:noncanonical|removed|unsupported|forbidden|disallowed|not allowed)/i;
+// Current wording: "'%' is reserved and is not AttoLang source syntax; use ...".
+const reservedSyntax = /'[%^]' is reserved and is not AttoLang source syntax;/;
 const genericFailure = /(?:syntax error|parse error|unexpected (?:token|character)|unrecognized token|unsupported character|unresolved (?:identifier|symbol)|unknown (?:identifier|symbol)|internal error|stack overflow)/i;
 function matchesReservedOperatorDiagnostic(stderr, token) {
   if (!['%', '^'].includes(token) || typeof stderr !== 'string'
       || stderr.length < 1 || stderr.length > 65536 || genericFailure.test(stderr)) return false;
   return stderr.split(/\r?\n/).some(line => {
-    if (!/^oreslang-llvmc:\s+/.test(line) || !/\boperator\b/i.test(line)
-        || !semanticPolicy.test(line)) return false;
+    if (!/^oreslang-llvmc:\s+/.test(line)) return false;
+    if (!reservedSyntax.test(line)
+        && !(/\boperator\b/i.test(line) && semanticPolicy.test(line))) return false;
     const mentioned = line.match(/\^{1,2}|%/g) ?? [];
     return mentioned.length > 0 && mentioned.every(symbol => symbol === token);
   });
@@ -73,6 +76,10 @@ for (const op of ['%', '^']) {
         'oreslang-llvmc: ' + policy + " '" + op + "' source operator", op), true);
     });
   }
+  test('diagnostic oracle: ' + op + ' reserved source syntax', () => {
+    assert.equal(matchesReservedOperatorDiagnostic("oreslang-llvmc: '" + op
+      + "' is reserved and is not AttoLang source syntax; use a function at byte 33", op), true);
+  });
   const wrong = op === '^' ? '^^' : '^';
   const bad = [
     'oreslang-llvmc: error: syntax error near ' + op + '; operator unsupported',
@@ -107,7 +114,7 @@ test('diagnostic oracle: oversized stderr cannot be certified', () => {
 
 test('real pinned LLVM frontend rejects % and infix ^; integer ^^ emits runnable Wasm', {
   skip:!compilerPath&&!required, timeout:180000
-}, async () => {
+}, async t => {
   assert.ok(compilerPath, 'required pinned LLVM compiler absent; skipped execution is not evidence');
   assert.ok(isAbsolute(compilerPath),'compiler executable must use absolute path');
   const expectedDigest=process.env.ORESLANG_LLVM_COMPILER_SHA256;
@@ -135,14 +142,17 @@ test('real pinned LLVM frontend rejects % and infix ^; integer ^^ emits runnable
   try {
     const compiler=join(temp,'pinned-llvmc');
     await writeFile(compiler,snapshot,{flag:'wx',mode:0o500});
-    // The actual staged digest was already checked above. Verify the same
-    // binary against a GitHub-signed LLVM main workflow and exact source SHA.
-    // No unsigned build record or local source transfer can satisfy this.
-    const provenCompiler=verifySignedLLVMCompiler({
-      compiler,digest:expectedDigest,sourceSha
-    });
-    assert.equal(provenCompiler.compilerSha256,expectedDigest);
-    assert.equal(provenCompiler.sourceSha,sourceSha);
+    // The actual staged digest was already checked above. The required mode also
+    // verifies the same binary against a GitHub-signed LLVM main workflow and
+    // exact source SHA, which needs a token. Without it, this run says nothing
+    // about who built the compiler.
+    if(required){
+      const provenCompiler=verifySignedLLVMCompiler({
+        compiler,digest:expectedDigest,sourceSha
+      });
+      assert.equal(provenCompiler.compilerSha256,expectedDigest);
+      assert.equal(provenCompiler.sourceSha,sourceSha);
+    }else t.diagnostic('compiler provenance not checked');
     for(const c of cases) {
       const input=join(temp,c.id+'.atto'),output=join(temp,c.id+'.wasm');
       const source=bytesFor(c);

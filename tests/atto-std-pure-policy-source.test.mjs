@@ -5,10 +5,13 @@ import assert from "node:assert/strict";
 import { readFileSync, lstatSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { runInNewContext } from "node:vm";
+import {classic_form} from "./classic_form.mjs";
 
 if (process.env.ATTO_REQUIRE_NATIVE_GUEST === "1") {
   throw new Error("NATIVE_GUEST_NOT_EXECUTED: this Node source checker is not a backend compiler");
 }
+// Functions of the shared files that are newer than the pinned vectors.
+const later = { sync: { waiter_cancel_admissible: ["int", "int", "int", "bool"] } };
 const contractPath = new URL("../contracts/atto-std-pure-policy-parity-v1.json", import.meta.url);
 const backendNames = ["path", "sync", "telemetry"];
 function bytesFrom(url) {
@@ -45,7 +48,7 @@ const sourceBlobs = Object.fromEntries(backendNames.map(name =>
 // Restrict the source model to expressions and straight-line early-return
 // conditions only; reject any statement that the tiny model would silently drop.
 function compilePureModule(input, api, moduleName) {
-  const withoutComments = input.replace(/\/\/[^\n]*/g, "");
+  const withoutComments = classic_form(input);
   assert.doesNotMatch(withoutComments, /\b(?:import|new|await|throw|rt|ffi|asm|class)\b|java:|csharp:|do-java/,
     "no host or privileged authority in " + moduleName);
   const pattern = /^pub fnc ([a-z_][a-z0-9_]*)\(([\s\S]*?)\): (int|bool) \{([\s\S]*?)^\}/gm;
@@ -64,11 +67,13 @@ function compilePureModule(input, api, moduleName) {
     });
     assert.deepEqual([...params.map(p => p.type), returns], api[name],
       moduleName + "." + name + " public signature drift");
-    const body = rawBody.replace(/if\s+([\s\S]*?)\s+then\s+return\s+([^;]+);\s*fi/g,
+    const body = rawBody
+      .replace(/Integer\.rem\(([a-z_0-9]+), ([0-9]+)\)/g, "($1 % $2)")
+      .replace(/if\s+([\s\S]*?)\s+then\s+return\s+([^;]+);\s*fi/g,
       (_, condition, result) => "if (" + condition.trim() + ") return " + result.trim() + ";");
     assert.doesNotMatch(body, /\b(?:then|fi|while|for|do|function|let|const)\b|[{}]/,
       name + " outside supported source-only interpreter subset");
-    const validNames = new Set(["if", "return", "true", "false", ...params.map(p => p.name)]);
+    const validNames = new Set(["if", "return", "true", "false", ...params.map(p => p.name), ...Object.keys(api)]);
     for (const identifier of body.matchAll(/[a-z_][a-z0-9_]*/g))
       assert.ok(validNames.has(identifier[0]),
         name + " uses unknown token " + identifier[0]);
@@ -84,7 +89,7 @@ function compilePureModule(input, api, moduleName) {
 }
 function verify(inputs = sourceInputs) {
   const implementations = Object.fromEntries(backendNames.map(name =>
-    [name, compilePureModule(inputs[name].value, contract.api[name], name)]));
+    [name, compilePureModule(inputs[name].value, { ...contract.api[name], ...later[name] }, name)]));
   for (const [index, vector] of contract.vectors.entries()) {
     assert.equal(vector.id, "STD-" + String(index + 1).padStart(3, "0"),
       "closed vector ID sequence");
@@ -126,8 +131,8 @@ test("five negative admission mutations fail closed", () => {
     alter("sync", "return released >= 1 && released <= capacity - available;",
       "return released >= 0 && released <= capacity - available;"));
   assertMutantRejected("sample bit inversion",
-    alter("telemetry", "return flags >= 0 && flags <= 255 && flags % 2 == 1;",
-      "return flags >= 0 && flags <= 255 && flags % 2 == 0;"));
+    alter("telemetry", "Integer.rem(flags, 2) == 1;",
+      "Integer.rem(flags, 2) == 0;"));
   assertMutantRejected("injected host code",
     alter("telemetry", "pub fnc sampled_flag", "java:evil\npub fnc sampled_flag"));
 });

@@ -29,10 +29,10 @@ jobs:
           export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
           llvm="$RUNNER_TEMP/llvm"
           git init "$llvm"
-          git -C "$llvm" -c credential.helper= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git a6711331c55daa9aa5d8fcd9f2d857f0b821bf5f
+          git -C "$llvm" -c credential.helper= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git 014560d5531dc168dd8a0b28ee6e2ad1b7b2e532
           git -C "$llvm" checkout --detach FETCH_HEAD
-          test "$(git -C "$llvm" rev-parse HEAD)" = a6711331c55daa9aa5d8fcd9f2d857f0b821bf5f
-          test "$(git -C "$llvm" rev-parse HEAD^{tree})" = a1ba14c510fb3aecfaaa16ae7876e10f5ebe8977
+          test "$(git -C "$llvm" rev-parse HEAD)" = 014560d5531dc168dd8a0b28ee6e2ad1b7b2e532
+          test "$(git -C "$llvm" rev-parse HEAD^{tree})" = af2bef6198f50f4d9e78855e0bad3a9aab421a8d
           git -C "$llvm" diff --exit-code
           test -z "$(git -C "$llvm" ls-files --others --exclude-standard)"
           sudo apt-get update -qq
@@ -50,3 +50,35 @@ jobs:
           node --test tests/cross-backend-checked-i64-scalar.test.mjs | tee "$RUNNER_TEMP/tuple-wasm.txt"
           test "$(grep -Ec '^# SHARED_TUPLE_PASS (positive|negative|overflow) [a-z0-9-]+ [0-9a-f]{64} [0-9a-f]{64}$' "$RUNNER_TEMP/tuple-wasm.txt")" -eq 23
           grep -Fx '# skipped 0' "$RUNNER_TEMP/tuple-wasm.txt"
+      - name: Require the integer remainder guest test
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export ORESLANG_LLVM_COMPILER="$RUNNER_TEMP/llvm/build/oreslang-llvmc"
+          export ORESLANG_LLVM_COMPILER_SHA256="$(sha256sum "$ORESLANG_LLVM_COMPILER" | cut -d' ' -f1)"
+          export ORESLANG_LLVM_SOURCE_SHA="$(git -C "$RUNNER_TEMP/llvm" rev-parse HEAD)"
+          export ORESLANG_SIGNED_REMAINDER_REQUIRED=1
+          export CLANG="$(command -v clang)"
+          node --test --test-reporter=tap tests/signed-remainder-source-parity.test.mjs | tee "$RUNNER_TEMP/remainder-wasm.txt"
+          grep -Fx '# pass 1' "$RUNNER_TEMP/remainder-wasm.txt"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/remainder-wasm.txt"
+      - name: Require the scalar language guest tests
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export ORESLANG_LLVM_COMPILER="$RUNNER_TEMP/llvm/build/oreslang-llvmc"
+          export ORESLANG_LLVM_COMPILER_SHA256="$(sha256sum "$ORESLANG_LLVM_COMPILER" | cut -d' ' -f1)"
+          export ORESLANG_LLVM_SOURCE_SHA="$(git -C "$RUNNER_TEMP/llvm" rev-parse HEAD)"
+          export ORESLANG_LLVM_SOURCE_TREE="$(git -C "$RUNNER_TEMP/llvm" rev-parse 'HEAD^{tree}')"
+          export ATTO_SEALED_OPERATOR_WASM_HEAD="$(git rev-parse HEAD)"
+          export CLANG="$(command -v clang)"
+          node --test --test-reporter=tap \
+            tests/attolang-neq-real-llvm-wasm.test.mjs \
+            tests/optional-formal-order-pinned-wasm.test.mjs \
+            tests/primitive-boolean-alias-wasm32.test.mjs \
+            tests/scalar-alias-wasm32.test.mjs \
+            tests/scalar-cast-inference-parity.test.mjs \
+            tests/sealed_aot_reserved_operators_real_guest_20261107.test.mjs \
+            | tee "$RUNNER_TEMP/scalar-language-wasm.txt"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/scalar-language-wasm.txt"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/scalar-language-wasm.txt"

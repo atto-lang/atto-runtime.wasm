@@ -44,6 +44,18 @@ export function assertScalarSourceHasNoImports(bytes){
  }
 }
 
+// A Wasm browser/Worker guest has no ambient hosted Std or allocator provider.
+// Target selection alone is NOT a capability-profile proof: require explicit
+// Core admission in every bridge publication mode. Keep this single immutable
+// argv recipe shared by the real compiler invocation and regression tests.
+export function wasmCoreCompilerArgs(stagedSource) {
+ if(typeof stagedSource!=="string"||!isAbsolute(stagedSource) ||
+    stagedSource.indexOf("\0")!==-1) throw new TypeError("absolute staged .atto/.ores source path required");
+ if(![".atto",".ores"].includes(extname(stagedSource).toLowerCase()))
+    throw new TypeError("staged guest source requires .atto or .ores extension");
+ return ["--library-profile=core","--tree-shake","--tree-shake-root=main",
+         "--target=wasm32",stagedSource];
+}
 
 
 const intrinsicGetter = (prototype, name) => Function.prototype.call.bind(
@@ -116,19 +128,18 @@ export function rejectRetiredSourceOperators(sourceBytes,operatorProfile="legacy
  if(!["legacy","canonical-i64-v5"].includes(operatorProfile))
   throw Error("unknown source operator profile");
  const tokens=tupleV2Tokens(sourceBytes);
- const canonical=operatorProfile==="canonical-i64-v5";
  const raw=rejectBidirectionalSourceControls(sourceBytes);
  for(let i=0;i<tokens.length;i++){
   const token=tokens[i];
   if(token.id || (token.text!=="%" && token.text!=="^"))continue;
   const isDouble=token.text==="^" && tokens[i+1]?.text==="^" &&
     !tokens[i+1]?.id && tokens[i+1].offset===token.offset+1;
-  // Only the explicit canonical profile delegates adjacent binary XOR.
+  // Adjacent carets are the XOR operator, in every profile.
   // Reject triple carets and the unapproved compound spelling.
-  if(canonical && isDouble &&
+  if(isDouble &&
      !(tokens[i+2]?.offset===token.offset+2 &&
        ["^","="].includes(tokens[i+2]?.text))) { i++; continue; }
-  if(canonical && !isDouble && token.text==="^"){
+  if(!isDouble && token.text==="^"){
    const previous=tokens[i-1];
    // The tokenizer omits literals and comments. Inspect the raw gap so
    // a hidden literal cannot turn an infix caret into a statement boundary.
@@ -291,9 +302,11 @@ export function rejectUnsupportedCriticalSuspendsSource(sourceBytes){
  for(let i=0;i<tokens.length;i++){
   const x=tokens[i].text, next=tokens[i+1]?.text, prev=tokens[i-1]?.text;
   if(prev===".")continue;
-  const effect=effects.has(x);
-  if(x==="async"&&callables.has(next))throw Error("E_CALLABLE_MODIFIERS: async callable is removed; use suspends");
-  if((x==="critical"&&effects.has(next))||(effect&&next==="critical"))
+  // `async` before a callable is an alias of `susp`; elsewhere it starts a task.
+  const asyncCallable=j=>tokens[j]?.text==="async"&&
+    (callables.has(tokens[j+1]?.text)||(tokens[j+1]?.text==="critical"&&callables.has(tokens[j+2]?.text)));
+  const effect=effects.has(x)||asyncCallable(i);
+  if((x==="critical"&&(effects.has(next)||asyncCallable(i+1)))||(effect&&next==="critical"))
    throw Error("E_CALLABLE_MODIFIERS: critical suspends callable is forbidden");
   if(x==="critical"&&(callables.has(next)||["{","["].includes(next)||prev==="try"||(["pub","private"].includes(prev)&&tokens[i+2]?.text==="(")))
    throw Error("E_CRITICAL_UNSUPPORTED: scalar Wasm bridge has no scheduler-owned guard");
@@ -421,7 +434,8 @@ export function rejectUnsupportedHeapContainerSource(sourceBytes){
   }
   if(token.text!=="rt")continue;
   const a=tokens[i+1],b=tokens[i+2];
-  if(a?.id&&["borrow","take"].includes(a.text) ||
+  // `rt share` is the legacy spelling of `share!`, so it is refused alike.
+  if(a?.id&&["borrow","take","share"].includes(a.text) ||
      a?.text==="mut"&&b?.id&&["borrow","share"].includes(b.text)){
    throw Error("wasm heap loan/transfer lowering unsupported at byte "+
       token.offset);
@@ -614,6 +628,8 @@ function run(command,args,{input,cwd}={}){
   failure.signal=output.signal;
   failure.stdout=output.stdout||"";
   failure.stderr=output.stderr||"";
+  failure.commandEvidence={command,status:output.status,signal:output.signal,
+   spawnError:output.error?.code??null,stdoutLength:(output.stdout||"").length};
   if(output.error){
    failure.code=output.error.code;
    failure.errno=output.error.errno;
@@ -731,6 +747,11 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
    throw Error("output or artifact metadata path overlaps a compiler/source input");
  }
  if(!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(exportName))throw Error("unsupported export name");
+ // The compiler invocation is hard-pinned to --tree-shake-root=main and
+ // the canonical Core guest ABI requires an i64 main entry. Accepting
+ // arbitrary named exports would claim verified rooting for a different
+ // symbol even though no such compilation contract was executed.
+ if(exportName!=="main")throw Error("Core wasm32 bridge supports only the verified main export");
  // Preflight before readFile() to avoid allocating attacker-sized compiler
  // binaries or source buffers, then check the lengths again after reading.
  const [sourceStat,compilerStat]=await Promise.all([stat(sourcePath),stat(compilerPath)]);
@@ -838,7 +859,7 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
    sha((await readBoundedRegularFile(stagedSource,MAX_SOURCE_BYTES)).bytes)!==sha(sourceBytes)))
   throw Error("delegated CFG compiler or source snapshot changed");
  const cfgEnvelope=delegatedCfg?{delegatedCfg:{...delegatedCfg,compilerSha256:actualCompilerHash}}:{};
- const ir=run(stagedCompiler,["--tree-shake","--tree-shake-root=main","--target=wasm32",stagedSource],{cwd:scratch});
+ const ir=run(stagedCompiler,wasmCoreCompilerArgs(stagedSource),{cwd:scratch});
  if(sha((await readBoundedRegularFile(stagedCompiler,MAX_COMPILER_BYTES,"staged compiler exceeds executable budget")).bytes)!==actualCompilerHash)
   throw Error("staged compiler executable changed during execution");
  // The executable itself is also caller-owned mutable input. Never publish
@@ -855,7 +876,14 @@ export async function compileOresToWasm({compiler,source,output,exportName="main
  // Ensure an actual target triple exists, not a comment, duplicate, or
  // native-target fallback masquerading as wasm32.
  assertWasm32IrTarget(ir);
- if(!new RegExp("define\\s+i64\\s+@"+exportName+"\\s*\\(\\s*\\)").test(ir))throw Error("compiler did not emit the expected i64 @"+exportName+"() export");
+ // A substring search can be fooled by '; define i64 @main()' inside a
+ // comment or quoted metadata. Require exactly one real line-leading
+ // definition before Clang can consume the IR or publish an artifact.
+ const entryPattern=new RegExp("^\\s*define\\s+i64\\s+@"+exportName+
+   "\\s*\\(\\s*\\)", "gm");
+ const definitions=[...ir.matchAll(entryPattern)];
+ if(definitions.length!==1)
+  throw Error("compiler did not emit the expected i64 @"+exportName+"() export exactly once");
  if(ir.length>2*1024*1024)throw Error("generated IR exceeds 2 MiB");
  // Avoid shell expansion and avoid relying on persistent temporary LLVM IR.
  // Clang reads the native compiler's verified stdout as LLVM IR.

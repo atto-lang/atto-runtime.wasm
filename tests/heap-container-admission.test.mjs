@@ -40,8 +40,7 @@ test("safe scalar sources and words hidden in comments or strings are not falsel
     "/* Box<int> /* Arc<Mutex<int>> */ rt borrow x */ fnc main():int{return 42;}",
     "fnc Box():int{return 42;} fnc main():int{return 42;}",
     "fnc main():int{let message=\"Vector[int] rt mut share\";return 42;}",
-    "fnc main():int{let x=42;return rt copy x;}",
-    "fnc main():int{let x=42;return rt share x;}"
+    "fnc main():int{let x=42;return rt copy x;}"
   ]) assert.doesNotThrow(() => rejectUnsupportedHeapContainerSource(utf8(source)));
 });
 
@@ -56,7 +55,7 @@ test("canonical ownership-bang aliases cannot bypass the Wasm heap-loan gate", (
     "borrow!owner", "borrow! owner", "borrow!mut owner", "borrow! mut owner",
     "take!owner", "take! owner", "share!owner", "copy!owner",
     "mut borrow!owner", "mut borrow! owner",
-    "rt /* comment */ borrow owner", "rt mut borrow owner"
+    "rt /* comment */ borrow owner", "rt mut borrow owner", "rt share owner"
   ]) {
     const source="fnc main():int{let owner=42;"+expression+";return 42;}";
     assert.throws(()=>rejectUnsupportedHeapContainerSource(utf8(source)),

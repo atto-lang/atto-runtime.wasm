@@ -12,6 +12,7 @@ import {assertScalarActorAbi} from "../scripts/actor-scalar-abi.mjs";
 import {compileSourceActorToWasm} from "../scripts/compile-source-actor.mjs";
 import {readBoundedRegularFile} from "../scripts/compile-ores.mjs";
 import {PooledWasmActors} from "../src/pooled-actor-host.mjs";
+import {lacksCheckedRecursion,CHECKED_RECURSION_SKIP} from "../test-support/checked-recursion-compiler.mjs";
 
 const canonical = fileURLToPath(
   new URL("../contracts/actor-stack-containment-v1/recursive-sibling.atto", import.meta.url));
@@ -104,6 +105,7 @@ test("real LLVM-compiled recursive .atto actor A fails at frame 65; B survives S
   const executable = await readBoundedRegularFile(pin.compiler,256*1024*1024);
   assert.equal(sha256(executable.bytes),pin.compilerSha256);
   assert.ok(executable.stat.mode & 0o111,"native compiler must be executable");
+  if(!required&&lacksCheckedRecursion(pin.compiler))return t.skip(CHECKED_RECURSION_SKIP);
 
   const atto = await readFile(canonical);
   assert.equal(gitBlob(atto),pinnedBlob);
