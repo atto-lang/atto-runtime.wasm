@@ -150,28 +150,8 @@ jobs:
         run: |
           set -euo pipefail
           node --test --test-reporter=tap tests/guard-v1-native-guest.test.mjs 2>&1 | tee atto-guard-real-guest.log
-          grep -E '^# pass 3
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: atto-core-real-wasm-source-bound
-          path: |
-            atto-core-real-guest.log
-            atto-guard-real-guest.log
-            atto-class-new-real-guest.log
-            atto-core-real-guest-receipt.txt
-          if-no-files-found: warn
- atto-guard-real-guest.log
-          grep -E '^# skipped 0
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: atto-core-real-wasm-source-bound
-          path: |
-            atto-core-real-guest.log
-            atto-core-real-guest-receipt.txt
-          if-no-files-found: warn
- atto-guard-real-guest.log
+          grep -E '^# pass 3$' atto-guard-real-guest.log
+          grep -E '^# skipped 0$' atto-guard-real-guest.log
           test "$(grep -c '"kind":"executed-wasm-guest"' atto-guard-real-guest.log)" = "6"
           test "$(grep -c '"kind":"native-compiler-rejection"' atto-guard-real-guest.log)" = "2"
           echo 'ATTO_WASM_GUARD_V1_COMPILER_BACKED_TEST_EXECUTED=YES' >> atto-core-real-guest-receipt.txt
@@ -182,26 +162,8 @@ jobs:
         run: |
           set -euo pipefail
           node --test --test-reporter=tap tests/class-new-v1-native-wasm-guest.test.mjs 2>&1 | tee atto-class-new-real-guest.log
-          grep -E '^# pass 3
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: atto-core-real-wasm-source-bound
-          path: |
-            atto-core-real-guest.log
-            atto-core-real-guest-receipt.txt
-          if-no-files-found: warn
- atto-class-new-real-guest.log
-          grep -E '^# skipped 0
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: atto-core-real-wasm-source-bound
-          path: |
-            atto-core-real-guest.log
-            atto-core-real-guest-receipt.txt
-          if-no-files-found: warn
- atto-class-new-real-guest.log
+          grep -E '^# pass 3$' atto-class-new-real-guest.log
+          grep -E '^# skipped 0$' atto-class-new-real-guest.log
           test "$(grep -c '"kind":"executed-class-new-wasm"' atto-class-new-real-guest.log)" = "4"
           test "$(grep -c '"kind":"compiler-rejected-class-call"' atto-class-new-real-guest.log)" = "3"
           echo 'ATTO_WASM_CLASS_NEW_V1_COMPILER_BACKED_TEST_EXECUTED=YES' >> atto-core-real-guest-receipt.txt
@@ -212,5 +174,7 @@ jobs:
           name: atto-core-real-wasm-source-bound
           path: |
             atto-core-real-guest.log
+            atto-guard-real-guest.log
+            atto-class-new-real-guest.log
             atto-core-real-guest-receipt.txt
           if-no-files-found: warn
