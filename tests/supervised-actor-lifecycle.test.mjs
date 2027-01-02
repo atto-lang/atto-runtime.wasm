@@ -80,3 +80,18 @@ test('pending output holds the reservation across overload and cancellation', as
   assert.deepEqual(values,['7','42']);
   assert.deepEqual(gate.usage,zero);
 });
+
+test('whole-plan denial precedes reservation and readiness', async () => {
+  const gate = { reserve: () => assert.fail('issued a child permit') };
+  for (const limit of [0, 9, NaN, '1', 1.5]) {
+    await assert.rejects(run(pair, assert.fail, assert.fail, gate, undefined, limit), /E_SPAWN_POLICY/);
+  }
+  await assert.rejects(run(pair, assert.fail, assert.fail, gate, undefined, 1), /E_SPAWN_QUOTA/);
+});
+
+test('stop is a binding and stop! requires a separated operand', () => {
+  const input = source('counter');
+  assert.doesNotThrow(() => compile(input.replaceAll(/\bworker\b/g, 'stop')));
+  for (const bad of ['stop worker', 'stop!worker', 'stop ! worker'])
+    assert.throws(() => compile(input.replace('stop! worker', bad)), /E_/);
+});

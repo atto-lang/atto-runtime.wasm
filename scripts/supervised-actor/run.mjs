@@ -67,10 +67,13 @@ async function retire(child, gate) {
 
 // One statically selected workers scope. Every reservation enters the
 // cleanup list before constructing the corresponding Worker.
-export async function run(source, write, trace, gate = quota(8), signal) {
+export async function run(source, write, trace, gate = quota(8), signal, maxChildren = 8) {
   const {bytes, inputs} = compilePlan(source);
   const module = new WebAssembly.Module(bytes);
   const main = new WebAssembly.Instance(module).exports;
+  // Validate the whole plan before creating Workers or issuing init leases.
+  if (!Number.isInteger(maxChildren) || maxChildren < 1 || maxChildren > 8) throw Error('E_SPAWN_POLICY');
+  if (main.count() > BigInt(maxChildren)) throw Error('E_SPAWN_QUOTA');
   const mode = main.serial() ? 'Serial' : 'Concurrent';
   const children = [];
   try {
@@ -146,10 +149,13 @@ async function readSource(path) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
     if (process.argv.length !== 3) throw Error('expected one actor source');
-    const gate = quota(8);
+    const raw = process.env.ATTO_WORKERS_MAX_CHILDREN ?? '8';
+    if (raw.length !== 1 || raw < '1' || raw > '8') throw Error('E_SPAWN_POLICY');
+    const limit = Number(raw);
+    const gate = quota(limit);
     await run(await readSource(process.argv[2]), value => {
       if (writeSync(1, value) !== value.length) throw Error('E_OUTPUT');
-    }, console.error, gate);
+    }, console.error, gate, undefined, limit);
     if (gate.usage.some(Boolean)) throw Error('E_RESOURCE_IMBALANCE');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
