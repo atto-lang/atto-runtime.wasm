@@ -22,10 +22,10 @@ jobs:
           set -eu
           export GIT_TERMINAL_PROMPT=0
           git init "$RUNNER_TEMP/llvm"
-          git -C "$RUNNER_TEMP/llvm" -c credential.helper= -c http.extraHeader= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git 773a571ab38836a6e889f8c26b6859dd6d115c16
+          git -C "$RUNNER_TEMP/llvm" -c credential.helper= -c http.extraHeader= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git 014560d5531dc168dd8a0b28ee6e2ad1b7b2e532
           git -C "$RUNNER_TEMP/llvm" checkout --detach FETCH_HEAD
-          test "$(git -C "$RUNNER_TEMP/llvm" rev-parse HEAD)" = 773a571ab38836a6e889f8c26b6859dd6d115c16
-          test "$(git -C "$RUNNER_TEMP/llvm" rev-parse 'HEAD^{tree}')" = 77813cb52504dc19fe79d2f9a4e808e012b3eb2d
+          test "$(git -C "$RUNNER_TEMP/llvm" rev-parse HEAD)" = 014560d5531dc168dd8a0b28ee6e2ad1b7b2e532
+          test "$(git -C "$RUNNER_TEMP/llvm" rev-parse 'HEAD^{tree}')" = af2bef6198f50f4d9e78855e0bad3a9aab421a8d
           cmake -S "$RUNNER_TEMP/llvm" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
           cmake --build "$RUNNER_TEMP/build" --parallel 2 --target oreslang-llvmc
           export ORESLANG_LLVM_COMPILER="$RUNNER_TEMP/build/oreslang-llvmc"
