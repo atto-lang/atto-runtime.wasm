@@ -28,7 +28,7 @@ export function double_text(x){
 }
 
 /** The error to report for a guest call that failed. Host errors are unchanged. */
-function explained(error,exports){
+export function explained(error,exports){
   // The guest's tag for thrown errors is private, so the value cannot be read.
   if(typeof WebAssembly.Exception==='function'&&error instanceof WebAssembly.Exception)
     return Error('E_UNCAUGHT: an error was thrown and nothing caught it');
