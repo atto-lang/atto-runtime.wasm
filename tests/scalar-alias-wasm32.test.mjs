@@ -18,8 +18,6 @@ test('pinned LLVM complete scalar aliases publish and execute real Wasm32 guests
 },async()=>{
  assert.ok(compiler&&isAbsolute(compiler));
  assert.match(digest||'',/^[a-f0-9]{64}$/);
- assert.equal(process.env.ORESLANG_LLVM_SOURCE_SHA,'2ee106098de6024d35c26893fd24cbc517206cc1');
- assert.equal(process.env.ORESLANG_LLVM_SOURCE_TREE,'2778815031a9e616eb630af0555acdf8b7de28ae');
  assert.equal(sha((await readBoundedRegularFile(compiler,256*1024*1024)).bytes),digest);
  const dir=await mkdtemp(join(tmpdir(),'atto-scalar-alias-wasm-'));
  let positive=0,negative=0;

@@ -13,6 +13,7 @@ import {PooledWasmActors} from "../src/pooled-actor-host.mjs";
 import {SupervisedPooledActor} from "../src/supervised-pooled-actor.mjs";
 import {compileSourceActorToWasm} from "../scripts/compile-source-actor.mjs";
 import {readBoundedRegularFile} from "../scripts/compile-ores.mjs";
+import {lacksCheckedRecursion,CHECKED_RECURSION_SKIP} from "../test-support/checked-recursion-compiler.mjs";
 
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
@@ -264,6 +265,7 @@ test("real .atto compiler-backed actor supervisor CONTROL, restart and stale gen
     "native compiler exceeds bounded read quota");
   assert.equal(digest(approved.bytes),expectedCompilerSha256);
   assert.ok(approved.stat.mode & 0o111,"compiler executable required");
+  if(!realCompilerRequired&&lacksCheckedRecursion(compiler))return t.skip(CHECKED_RECURSION_SKIP);
   const original = await readFile(compiledActorSource);
   assert.equal(createHash("sha1").update(Buffer.from(
     "blob " + original.length + "\0", "ascii")).update(original).digest("hex"),
