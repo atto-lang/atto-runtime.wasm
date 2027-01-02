@@ -10,7 +10,8 @@ export const MAX_WASM_BYTES = MAX_BYTES;
 export const ALLOWED_ATTO_IMPORTS = Object.freeze([
   'print_i64','print_bool','print_str','print_newline','print_f64','actor_spawn','actor_send'
 ]);
-export function admit_browser_guest(input) {
+/** The checks that every guest has to pass: size, validity, memory and imports. */
+export function admitted_module(input) {
   // Snapshot with native buffer slots: no user getters, proxies, or shared
   // backing can change the bytes between validation, hashing and execution.
   let owned;
@@ -29,6 +30,10 @@ export function admit_browser_guest(input) {
       throw new Error('E_WASM_IMPORT: '+item.module+'.'+item.name);
     }
   }
+  return {bytes:owned,module,imports,pages};
+}
+export function admit_browser_guest(input) {
+  const {bytes:owned,module,imports,pages}=admitted_module(input);
   const exports = WebAssembly.Module.exports(module);
   const entry = exports.find(x=>x.name==='main');
   if (entry?.kind !== 'function') throw new Error('E_WASM_MAIN');
