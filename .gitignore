@@ -6,3 +6,5 @@ node_modules/
 
 # Reviewed compiler fixture required by clean-checkout browser guest tests.
 !test-support/canonical-compiler.wasm
+# The published Play compiler, for guests the older fixture cannot build.
+!test-support/play-compiler.wasm
