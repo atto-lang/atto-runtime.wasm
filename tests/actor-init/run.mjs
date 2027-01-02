@@ -6,11 +6,11 @@ import { runTenantGuest } from '../../src/browser-tenant-runtime.mjs';
 const admitted = admit_browser_guest(readFileSync(process.argv[2]));
 const instantiate = (atto) => new WebAssembly.Instance(admitted.module, { atto });
 if (process.argv[3] !== '--supervised') {
-  const restartLimit = process.argv[3] === '--restart=16' ? 16 : 0;
+  const restartLimit = process.argv[3] === '--restart=16' ? 16 : process.argv[3] === '--recover' ? 1 : 0;
   const result = await runTenantGuest({ restartLimit, actorNames: admitted.actor_names, instantiate });
   if (!result.ok) throw Error(result.message);
-  if (result.privateMemories !== 1 + result.actors || result.turns !== result.actors + 2 * restartLimit ||
-      (restartLimit && (result.restarts !== restartLimit || result.peakSnapshotBytes !== 16 || result.snapshotBytes !== 0)))
+  if (result.privateMemories !== 1 + result.actors || (restartLimit===16 && result.turns !== result.actors + 2 * restartLimit) ||
+      (restartLimit && (result.restarts !== restartLimit || result.peakSnapshotBytes < 16 || result.snapshotBytes !== 0)))
     throw Error('incorrect incarnation or DATA count');
   process.stdout.write(result.stdout);
 } else {

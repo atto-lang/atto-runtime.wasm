@@ -24,21 +24,21 @@ test('recovery preserves queued DATA and rejects a recycled memory',async()=>{
     const result=await runTenantGuest({
       actorNames:['Worker'],restartLimit:1,
       instantiate(atto){
-        let total;
+        const total=new WebAssembly.Global({value:'i64',mutable:true},0n);
         const memory=new WebAssembly.Memory({initial:1,maximum:1});
         const panic_code={value:0};
         return {exports:{
-          memory:reuse&&first?first:memory,panic_code,
+          atto_checkpoint_v1_0:total,memory:reuse&&first?first:memory,panic_code,
           main(){
             const ref=atto.actor_spawn_init(0,44n,2n);
             for(const value of [4n,0n,2n])atto.actor_send(ref,value);
             return 0n;
           },
-          actor_init(type,seed,step){first??=memory;total=seed-step;},
+          actor_init(type,seed,step){first??=memory;total.value=seed-step;},
           actor_receive(type,value,seq){
             sequences.push(seq);
-            if(value===0n){panic_code.value=1;throw new WebAssembly.RuntimeError('fault');}
-            total+=value;atto.print_i64(total);
+            if(value===0n){total.value=999n;panic_code.value=1;throw new WebAssembly.RuntimeError('fault');}
+            total.value+=value;atto.print_i64(total.value);
           }
         }};
       }
@@ -46,10 +46,10 @@ test('recovery preserves queued DATA and rejects a recycled memory',async()=>{
     if(reuse){assert.equal(result.ok,false);assert.match(result.message,/E_MEMORY/);continue;}
     assert.equal(result.ok,true,result.message);
     assert.deepEqual(sequences,[0n,1n,0n]);
-    assert.equal(result.stdout,'4644');
+    assert.equal(result.stdout,'4648');
     assert.equal(result.privateMemories,2);
     assert.equal(result.tenantMemoryBytes,2*65536);
-    assert.equal(result.peakSnapshotBytes,16);
+    assert.equal(result.peakSnapshotBytes,24);
     assert.equal(result.snapshotBytes,0);
   }
 });

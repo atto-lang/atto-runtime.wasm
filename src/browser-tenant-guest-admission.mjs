@@ -51,11 +51,11 @@ export function admit_browser_guest(input) {
   const startup=imports.findIndex(x=>x.name==='actor_spawn_init');
   let arity=1;
   if(startup>=0){
-    if(!actors || types.length!==1 || imports.some((x,i)=>x.name==='actor_spawn' ||
+    if(!actors || imports.some((x,i)=>x.name==='actor_spawn' ||
         (x.name==='actor_spawn_init' && i!==startup)))throw Error('E_WASM_ACTOR_SIGNATURE');
     const spawn=coreImportSignature(owned,startup);
     if(!spawn || spawn.results.length!==1 || spawn.results[0]!==0x7f ||
-        spawn.params.length<2 || spawn.params.length>33 || spawn.params[0]!==0x7f ||
+        spawn.params.length<2 || spawn.params.length>257 || spawn.params[0]!==0x7f ||
         spawn.params.slice(1).some(t=>t!==0x7e))throw Error('E_WASM_ACTOR_SIGNATURE');
     arity=spawn.params.length;
   }
