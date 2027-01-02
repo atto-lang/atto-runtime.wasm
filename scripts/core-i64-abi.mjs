@@ -3,7 +3,7 @@
  * Caller must first run WebAssembly.validate and enforce the appropriate
  * import allowlist. This reader supports function imports and plain types.
  */
-export function coreFunctionSignature(bytes,entry) {
+export function coreFunctionSignature(bytes,entry,require_local=false) {
   let at=8;
   const u32=end=>{
     let value=0;
@@ -72,11 +72,13 @@ export function coreFunctionSignature(bytes,entry) {
     }
     at=end;
   }
+  if(require_local && exportedFunctionIndex<importedFunctionTypes.length)
+    throw Error("guest entry must be defined in Wasm");
   const allFunctionTypes=importedFunctionTypes.concat(functionTypes);
   return typeSignatures[allFunctionTypes[exportedFunctionIndex]] ?? null;
 }
-export function assertCoreI64Entry(bytes,entry) {
-  const signature=coreFunctionSignature(bytes,entry);
+export function assertCoreI64Entry(bytes,entry,require_local=false) {
+  const signature=coreFunctionSignature(bytes,entry,require_local);
   if(!signature||signature.params.length!==0||
       signature.results.length!==1||signature.results[0]!==0x7e)
     throw Error("core Wasm entry must have exact () -> i64 signature");

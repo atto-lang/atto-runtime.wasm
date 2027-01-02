@@ -5,6 +5,7 @@ import {snapshotGuestBytes} from "./snapshot-guest-bytes.mjs";
 import {validateCoreOptions} from "./validate-core-options.mjs";
 import {admitSharedReactorOptions} from "./shared-reactor-policy.mjs";
 import {confirmWorkerTermination} from "./worker-termination-confirmation.mjs";
+import {ACTOR_API_BYTES, ACTOR_API_PAGES} from "../scripts/inspect-core-memory.mjs";
 
 // Module-local admission quota. A service with multiple Node processes must
 // also enforce an aggregate per-tenant/process-level limit at its broker.
@@ -52,9 +53,19 @@ function cancelledError() {
  * Node workers are not an OS security boundary and not a strict AOT runtime.
  */
 export async function runIsolatedCoreGuest(input, options = {}) {
+  return run_isolated(input, options, false);
+}
+
+// One standalone Atto program per Worker. Sharing the existing admission
+// counter prevents a caller from acquiring four extra slots via this API.
+export async function run_actor_api_guest(input, options = {}) {
+  return run_isolated(input, options, true);
+}
+
+async function run_isolated(input, options, actor) {
   // Validate descriptors and proxy identity before any getter or Worker admission.
   // Preserve the newer namespace lifecycle and physical worker restrictions.
-  const clean = validateCoreOptions(options, [
+  const clean = validateCoreOptions(options, actor ? ["expectedSha256", "signal", "timeoutMs"] : [
     "expectedSha256", "entry", "maxMemoryPages", "maxModuleBytes",
     "timeoutMs", "namespaceBindings", "threadPolicy", "signal",
     "schedulerMode", "schedulerWorkers", "schedulerWorkersMax"
@@ -62,9 +73,9 @@ export async function runIsolatedCoreGuest(input, options = {}) {
   admitSharedReactorOptions(clean);
   const expectedSha256 = clean.expectedSha256;
   const entry = clean.entry === undefined ? "main" : clean.entry;
-  const maxMemoryPages = clean.maxMemoryPages === undefined ? 2 : clean.maxMemoryPages;
-  const maxModuleBytes = clean.maxModuleBytes === undefined ? 16 * 1024 * 1024 : clean.maxModuleBytes;
-  const timeoutMs = clean.timeoutMs === undefined ? 2000 : clean.timeoutMs;
+  const maxMemoryPages = actor ? ACTOR_API_PAGES : clean.maxMemoryPages === undefined ? 2 : clean.maxMemoryPages;
+  const maxModuleBytes = actor ? ACTOR_API_BYTES : clean.maxModuleBytes === undefined ? 16 * 1024 * 1024 : clean.maxModuleBytes;
+  const timeoutMs = clean.timeoutMs === undefined ? (actor ? 5000 : 2000) : clean.timeoutMs;
   const namespaceBindings = clean.namespaceBindings === undefined ? null : clean.namespaceBindings;
   const threadPolicy = clean.threadPolicy === undefined ? null : clean.threadPolicy;
   if(threadPolicy!==null && threadPolicy!=="single-threaded")
@@ -81,13 +92,13 @@ export async function runIsolatedCoreGuest(input, options = {}) {
   if (!Number.isSafeInteger(maxModuleBytes) || maxModuleBytes < 8 || maxModuleBytes > 16 * 1024 * 1024) {
     throw new TypeError("invalid maximum module size");
   }
-  if (!Number.isSafeInteger(maxMemoryPages) || maxMemoryPages < 1 || maxMemoryPages > 256) {
+  if (!Number.isSafeInteger(maxMemoryPages) || maxMemoryPages < 1 || maxMemoryPages > (actor ? ACTOR_API_PAGES : 256)) {
     throw new TypeError("invalid maximum memory pages");
   }
   if (typeof entry !== "string" || entry.length > 128 || !/^[A-Za-z_][A-Za-z_0-9]*$/.test(entry)) {
     throw new TypeError("invalid guest entry");
   }
-  if (expectedSha256 !== undefined &&
+  if ((actor || expectedSha256 !== undefined) &&
       (typeof expectedSha256 !== "string" || !/^[a-f0-9]{64}$/.test(expectedSha256))) {
     throw new TypeError("invalid pinned SHA-256");
   }
@@ -102,6 +113,7 @@ export async function runIsolatedCoreGuest(input, options = {}) {
   // Bind worker-reported provenance to the exact bytes the parent submitted,
   // even when this API is invoked without an external expectedSha256 pin.
   const submittedSha256 = createHash("sha256").update(bytes).digest("hex");
+  if (actor && expectedSha256 !== submittedSha256) throw Error("guest artifact SHA-256 mismatch");
   activeGuestWorkers++;
   // Never return credit while physical termination is uncertain.
   let workerMayBeRunning = false;
@@ -131,7 +143,9 @@ export async function runIsolatedCoreGuest(input, options = {}) {
         );
       };
       try {
-        worker = new Worker(new URL("./guest-worker.mjs", import.meta.url), {
+        const deadline = performance.now() + timeoutMs;
+        const file = actor ? "./actor-api-worker-v1.mjs" : "./guest-worker.mjs";
+        worker = new Worker(new URL(file, import.meta.url), {
           type: "module",
           // Never inherit NODE_OPTIONS/--require/--import or ambient host
           // environment from the trusted parent into the Wasm worker.
@@ -141,18 +155,21 @@ export async function runIsolatedCoreGuest(input, options = {}) {
           resourceLimits: {maxOldGenerationSizeMb: 32, maxYoungGenerationSizeMb: 8}
         });
         workerMayBeRunning = true;
-        timer = setTimeout(() => finish(new Error("guest execution deadline exceeded")), timeoutMs);
+        timer = setTimeout(() => finish(new Error("guest execution deadline exceeded")),
+          Math.max(1, Math.ceil(deadline - performance.now())));
         if (signal !== undefined) addListener(signal, "abort", onAbort);
         worker.once("message", message => {
-          if (!message || message.ok !== true) {
+          if (performance.now() >= deadline) {
+            finish(new Error("guest execution deadline exceeded"));
+          } else if (!message || message.ok !== true) {
             finish(new Error("guest rejected or failed: " + String(message?.error || "invalid worker result")));
           } else if (typeof message.result !== "bigint" || !message.admission ||
                      message.admission.schemaVersion !== 1 ||
-                     message.admission.profile !== "core-wasm.i64-v1" ||
+                     message.admission.profile !== (actor ? "atto.actor-api-worker-v1" : "core-wasm.i64-v1") ||
                      message.admission.entry !== entry ||
                      message.admission.bytes !== bytes.length ||
-                     message.admission.imports !== 0 ||
-                     message.admission.hostCapabilities !== 0 ||
+                     !(message.admission.imports === 0 || (actor && message.admission.imports === 1)) ||
+                     message.admission.hostCapabilities !== message.admission.imports ||
                      message.admission.threadPolicy !== (threadPolicy || undefined) ||
                      !/^[a-f0-9]{64}$/.test(message.admission.sha256) ||
                      message.admission.sha256 !== submittedSha256 ||
@@ -161,6 +178,7 @@ export async function runIsolatedCoreGuest(input, options = {}) {
                      !Number.isSafeInteger(message.admission.memoryInitialPages) ||
                      !Number.isSafeInteger(message.admission.memoryMaximumPages) ||
                      message.admission.memoryInitialPages < 0 ||
+                     (actor && message.admission.memoryInitialPages > 16) ||
                      message.admission.memoryMaximumPages < message.admission.memoryInitialPages ||
                      message.admission.memoryMaximumPages > maxMemoryPages) {
             finish(new Error("invalid guest worker response"));
