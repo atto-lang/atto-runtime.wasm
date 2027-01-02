@@ -4,6 +4,13 @@
  * import allowlist. This reader supports function imports and plain types.
  */
 export function coreFunctionSignature(bytes,entry,require_local=false) {
+  return readSignature(bytes,entry,require_local);
+}
+export function coreImportSignature(bytes,importIndex) {
+  if (!Number.isSafeInteger(importIndex) || importIndex<0) return null;
+  return readSignature(bytes,null,false,importIndex);
+}
+function readSignature(bytes,entry,require_local,importIndex) {
   let at=8;
   const u32=end=>{
     let value=0;
@@ -72,6 +79,7 @@ export function coreFunctionSignature(bytes,entry,require_local=false) {
     }
     at=end;
   }
+  if(importIndex!==undefined)return typeSignatures[importedFunctionTypes[importIndex]] ?? null;
   if(require_local && exportedFunctionIndex<importedFunctionTypes.length)
     throw Error("guest entry must be defined in Wasm");
   const allFunctionTypes=importedFunctionTypes.concat(functionTypes);
