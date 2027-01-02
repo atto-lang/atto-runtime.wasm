@@ -1,5 +1,6 @@
 import {Worker} from "node:worker_threads";
 import {createHash} from "node:crypto";
+import {types} from "node:util";
 import {snapshotGuestBytes} from "./snapshot-guest-bytes.mjs";
 import {validateCoreOptions} from "./validate-core-options.mjs";
 import {admitSharedReactorOptions} from "./shared-reactor-policy.mjs";
@@ -18,11 +19,36 @@ export class GuestWorkerRetirementUnconfirmed extends Error {
   }
 }
 
+// Taken once, so own properties on a caller's signal are never called.
+const isProxy = types.isProxy;
+const readAborted = Function.prototype.call.bind(
+  Object.getOwnPropertyDescriptor(AbortSignal.prototype, "aborted").get);
+const addListener = Function.prototype.call.bind(EventTarget.prototype.addEventListener);
+const removeListener = Function.prototype.call.bind(EventTarget.prototype.removeEventListener);
+
+function isAborted(signal) {
+  // The built-in getter throws for anything that is not a real AbortSignal.
+  try {
+    if (!isProxy(signal)) return readAborted(signal);
+  } catch { /* not an AbortSignal */ }
+  throw new TypeError("signal must be an AbortSignal");
+}
+
+// The signal's reason stays with the caller; it is not copied into this error.
+function cancelledError() {
+  const error = new Error("guest execution cancelled");
+  error.name = "AbortError";
+  error.code = "ABORT_ERR";
+  return error;
+}
+
 /**
  * Run a zero-import ()->i64 guest in a disposable worker.
  * Full Wasm parsing, validation and compilation occur INSIDE the worker, so
  * malicious compilation cannot block the calling thread before the deadline.
  * Resolves only after the guest worker has terminated.
+ * options.signal (an AbortSignal) cancels the run: the worker is terminated
+ * and the promise rejects with an AbortError. A result that arrived first wins.
  * Node workers are not an OS security boundary and not a strict AOT runtime.
  */
 export async function runIsolatedCoreGuest(input, options = {}) {
@@ -30,7 +56,7 @@ export async function runIsolatedCoreGuest(input, options = {}) {
   // Preserve the newer namespace lifecycle and physical worker restrictions.
   const clean = validateCoreOptions(options, [
     "expectedSha256", "entry", "maxMemoryPages", "maxModuleBytes",
-    "timeoutMs", "namespaceBindings", "threadPolicy",
+    "timeoutMs", "namespaceBindings", "threadPolicy", "signal",
     "schedulerMode", "schedulerWorkers", "schedulerWorkersMax"
   ]);
   admitSharedReactorOptions(clean);
@@ -65,6 +91,8 @@ export async function runIsolatedCoreGuest(input, options = {}) {
       (typeof expectedSha256 !== "string" || !/^[a-f0-9]{64}$/.test(expectedSha256))) {
     throw new TypeError("invalid pinned SHA-256");
   }
+  const signal = clean.signal;
+  if (signal !== undefined && isAborted(signal)) throw cancelledError();
   // Reject shared backing stores and oversize before any worker allocation.
   // The helper makes a private immutable-by-convention input snapshot.
   if (activeGuestWorkers >= MAX_ACTIVE_GUEST_WORKERS) {
@@ -82,10 +110,12 @@ export async function runIsolatedCoreGuest(input, options = {}) {
       let worker;
       let timer;
       let decided = false;
+      const onAbort = () => { if (isAborted(signal)) finish(cancelledError()); };
       const finish = (error, payload) => {
         if (decided) return;
         decided = true;
         clearTimeout(timer);
+        if (signal !== undefined) removeListener(signal, "abort", onAbort);
         // Do not release the concurrency quota or report success while guest
         // code could still be executing. Termination must finish first.
         if (!worker) {
@@ -112,6 +142,7 @@ export async function runIsolatedCoreGuest(input, options = {}) {
         });
         workerMayBeRunning = true;
         timer = setTimeout(() => finish(new Error("guest execution deadline exceeded")), timeoutMs);
+        if (signal !== undefined) addListener(signal, "abort", onAbort);
         worker.once("message", message => {
           if (!message || message.ok !== true) {
             finish(new Error("guest rejected or failed: " + String(message?.error || "invalid worker result")));
