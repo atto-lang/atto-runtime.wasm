@@ -29,10 +29,10 @@ jobs:
           export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
           llvm="$RUNNER_TEMP/llvm"
           git init "$llvm"
-          git -C "$llvm" -c credential.helper= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git 014560d5531dc168dd8a0b28ee6e2ad1b7b2e532
+          git -C "$llvm" -c credential.helper= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git 12b712ca6ad533e542177e5f3571be677fd523dc
           git -C "$llvm" checkout --detach FETCH_HEAD
-          test "$(git -C "$llvm" rev-parse HEAD)" = 014560d5531dc168dd8a0b28ee6e2ad1b7b2e532
-          test "$(git -C "$llvm" rev-parse HEAD^{tree})" = af2bef6198f50f4d9e78855e0bad3a9aab421a8d
+          test "$(git -C "$llvm" rev-parse HEAD)" = 12b712ca6ad533e542177e5f3571be677fd523dc
+          test "$(git -C "$llvm" rev-parse HEAD^{tree})" = a799bbf8c57c6a0d8704b70c6659e96e9c1ad248
           git -C "$llvm" diff --exit-code
           test -z "$(git -C "$llvm" ls-files --others --exclude-standard)"
           sudo apt-get update -qq

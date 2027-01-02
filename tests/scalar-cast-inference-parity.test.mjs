@@ -105,7 +105,8 @@ const negative = [
   ["identity-then-optional", main("return (7 as int) as? int;"), /native as\? requires Option/],
   ["identity-then-bool-arithmetic", main("return (7 as int)+true;"), /arithmetic requires int, got bool/],
   // Spec, checked-i64-arithmetic-v1: a constant expression that overflows is a compile error.
-  ["type-first-constant-overflow", main("int unused=9223372036854775807+1;return 7;"), /E_CONST_OVERFLOW/]
+  ["type-first-constant-overflow", main("int unused=9223372036854775807+1;return 7;"), /E_CONST_OVERFLOW/],
+  ["inferred-constant-overflow", main("const unused=9223372036854775807+1;return 7;"), /E_CONST_OVERFLOW/]
 ];
 // Exact Git blob SHA-1 provenance binds the five copied native guest source
 // files to oreslang-compilers-parity-testing candidate programs 45–49.
@@ -171,8 +172,7 @@ positive.push([
 
 const overflowTrap = [
   ["input-dependent-unused-overflow", "fnc top():int{return 9223372036854775807;}"+main("int unused=top()+1;return 7;")],
-  // The spec wants E_CONST_OVERFLOW here too; LLVM still traps at run time for an inferred const.
-  ["const-unused-eager-overflow", main("const unused=9223372036854775807+1;return 7;")]
+  ["const-unused-eager-overflow", "fnc top():int{return 9223372036854775807;}"+main("const unused=top()+1;return 7;")]
 ];
 
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -181,7 +181,7 @@ const ids = [...positive, ...negative, ...overflowTrap].map(row => row[0]);
 test("scalar cast/inference corpus integrity and negative mutation checks (host-only)", () => {
   assert.equal(ids.length, new Set(ids).size, "duplicate scalar case ID");
   assert.equal(positive.length, 55);
-  assert.equal(negative.length, 37);
+  assert.equal(negative.length, 38);
   assert.equal(overflowTrap.length, 2);
   for (const [id, source] of [...positive, ...negative, ...overflowTrap]) {
     assert.match(id, /^[a-z][a-z0-9-]{2,60}$/);
