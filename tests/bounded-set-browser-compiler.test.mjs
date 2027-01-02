@@ -8,8 +8,8 @@ import {createCompiler,verifyCompilerBytes} from '../src/canonical-browser-compi
 
 // Fresh wasm32 compiler, not the older vendored artifact. The browser adapter
 // is exercised end-to-end for both generated guest targets.
-const head='37908fbe096c7780ce211b7996e03e9d09396d7d';
-const tree='62abf6108aab4a48fb46a037db11ad50a652897d';
+const head='1c893d0ed509533747b4c31d4f09276564345279';
+const tree='bcec5973c1802a7731004383c0dcc6ce4c6daede';
 const required=process.env.ATTO_SET_BROWSER_REQUIRED==='1';
 test('authenticated browser compiler bounded Set guest and rejection recovery',{skip:!required},async()=>{
   const root=process.env.ATTO_BROWSER_SOURCE_ROOT,file=process.env.ATTO_BROWSER_COMPILER;

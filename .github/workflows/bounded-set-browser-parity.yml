@@ -33,10 +33,10 @@ jobs:
           compiler_root="$RUNNER_TEMP/atto-set-compiler"
           git init "$compiler_root"
           cd "$compiler_root"
-          git -c credential.helper= -c http.extraHeader= fetch --depth=1 --no-tags https://github.com/atto-lang/atto-source.rs.git 37908fbe096c7780ce211b7996e03e9d09396d7d
+          git -c credential.helper= -c http.extraHeader= fetch --depth=1 --no-tags https://github.com/atto-lang/atto-source.rs.git 1c893d0ed509533747b4c31d4f09276564345279
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = 37908fbe096c7780ce211b7996e03e9d09396d7d
-          test "$(git rev-parse HEAD^{tree})" = 62abf6108aab4a48fb46a037db11ad50a652897d
+          test "$(git rev-parse HEAD)" = 1c893d0ed509533747b4c31d4f09276564345279
+          test "$(git rev-parse HEAD^{tree})" = bcec5973c1802a7731004383c0dcc6ce4c6daede
           git fsck --full
           rustup toolchain install 1.85.1 --profile minimal --target wasm32-unknown-unknown
           cargo +1.85.1 build --locked --release --target wasm32-unknown-unknown --lib
@@ -48,3 +48,12 @@ jobs:
         env:
           ATTO_SET_BROWSER_REQUIRED: '1'
         run: node --test tests/bounded-set-browser-compiler.test.mjs
+      - name: Require decimal (f64) programs to run as Wasm
+        if: ${{ !cancelled() }}
+        env:
+          ATTO_F64_GUEST_REQUIRED: '1'
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/f64-guest-programs.test.mjs | tee "$RUNNER_TEMP/f64.tap"
+          grep -Fx '# F64_GUEST_PASS values=21 comparisons=18 refused=3' "$RUNNER_TEMP/f64.tap"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/f64.tap"
