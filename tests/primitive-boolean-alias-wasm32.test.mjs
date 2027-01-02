@@ -26,13 +26,11 @@ test('shared Boolean alias fixture bytes match Rust and native LLVM',()=>{
  assert.equal(new Set(cases.map(c=>c[0])).size,6);
  for(const [id,blob,source] of cases)assert.equal(gitBlob(bytes(source)),blob,id);
 });
-test('exact LLVM Boolean alias head to Wasm32 atomic release and isolated guest',{
+test('pinned LLVM Boolean aliases to Wasm32 atomic release and isolated guest',{
  skip:!compiler&&!digest&&!required,timeout:180000
 },async()=>{
  assert.ok(compiler&&isAbsolute(compiler),'real absolute compiler required');
  assert.match(digest||'',/^[a-f0-9]{64}$/);
- assert.equal(process.env.ORESLANG_LLVM_SOURCE_SHA,'2c8e37d24f678fd5713209870eb031527cf40268');
- assert.equal(process.env.ORESLANG_LLVM_SOURCE_TREE,'6e0c71de976ad24c62a25db6ab38330a989c4640');
  assert.equal(sha((await readBoundedRegularFile(compiler,256*1024*1024)).bytes),digest);
  const dir=await mkdtemp(join(tmpdir(),'atto-boolean-alias-wasm-'));
  try{

@@ -62,3 +62,23 @@ jobs:
           node --test --test-reporter=tap tests/signed-remainder-source-parity.test.mjs | tee "$RUNNER_TEMP/remainder-wasm.txt"
           grep -Fx '# pass 1' "$RUNNER_TEMP/remainder-wasm.txt"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/remainder-wasm.txt"
+      - name: Require the scalar language guest tests
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export ORESLANG_LLVM_COMPILER="$RUNNER_TEMP/llvm/build/oreslang-llvmc"
+          export ORESLANG_LLVM_COMPILER_SHA256="$(sha256sum "$ORESLANG_LLVM_COMPILER" | cut -d' ' -f1)"
+          export ORESLANG_LLVM_SOURCE_SHA="$(git -C "$RUNNER_TEMP/llvm" rev-parse HEAD)"
+          export ORESLANG_LLVM_SOURCE_TREE="$(git -C "$RUNNER_TEMP/llvm" rev-parse 'HEAD^{tree}')"
+          export ATTO_SEALED_OPERATOR_WASM_HEAD="$(git rev-parse HEAD)"
+          export CLANG="$(command -v clang)"
+          node --test --test-reporter=tap \
+            tests/attolang-neq-real-llvm-wasm.test.mjs \
+            tests/optional-formal-order-pinned-wasm.test.mjs \
+            tests/primitive-boolean-alias-wasm32.test.mjs \
+            tests/scalar-alias-wasm32.test.mjs \
+            tests/scalar-cast-inference-parity.test.mjs \
+            tests/sealed_aot_reserved_operators_real_guest_20261107.test.mjs \
+            | tee "$RUNNER_TEMP/scalar-language-wasm.txt"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/scalar-language-wasm.txt"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/scalar-language-wasm.txt"
